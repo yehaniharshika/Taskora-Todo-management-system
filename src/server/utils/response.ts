@@ -1,0 +1,1 @@
+// Central error handler that converts any thrown error into a consistent JSON response.

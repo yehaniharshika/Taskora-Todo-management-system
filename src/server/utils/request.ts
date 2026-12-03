@@ -1,0 +1,1 @@
+// Safe JSON body reader that returns a clear 400 error for malformed JSON.
