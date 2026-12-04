@@ -10,7 +10,7 @@ const publicFields = {
 
 export const userRepository = {
   findByEmail: (email: string) =>
-    prisma.user.findUnique({ where: { email }, select: publicFields }),
+    prisma.user.findUnique({ where: { email }}),
 
   findById: (id: string) =>
     prisma.user.findUnique({ where: { id }, select: publicFields }),

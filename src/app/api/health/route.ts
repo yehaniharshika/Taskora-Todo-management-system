@@ -4,5 +4,5 @@ const prisma = new PrismaClient();
 
 export async function GET() {
   const users = await prisma.user.count();
-  return Response.json({ status: "ok", users });
+  return Response.json({ status: "Health check: ok", users });
 }
