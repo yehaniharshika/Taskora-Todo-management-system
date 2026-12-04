@@ -1,18 +1,20 @@
-// Handles auth HTTP requests: validates input, calls the service, sets or clears the auth cookie.
+// Handles auth HTTP requests: validates input, calls the service and returns JSON responses.
 import { NextRequest, NextResponse } from "next/server";
-import { registerDTO, loginDTO } from "../dto/auth.dto";
 import { authService } from "@/server/services/auth.service";
 import { requireAuth } from "@/server/middleware/auth";
-import { AUTH_COOKIE, authCookieOptions } from "@/server/utils/jwt";
 import { handleError } from "@/server/utils/response";
 import { readJson } from "@/server/utils/request";
+import { loginDTO, registerDTO } from "../dto/auth.dto";
 
 export const authController = {
   async register(req: NextRequest) {
     try {
       const dto = registerDTO.parse(await readJson(req));
       const user = await authService.register(dto);
-      return NextResponse.json({ user }, { status: 201 });
+      return NextResponse.json(
+        { message: "Account created successfully.", user },
+        { status: 201 }
+      );
     } catch (error) {
       return handleError(error);
     }
@@ -22,18 +24,25 @@ export const authController = {
     try {
       const dto = loginDTO.parse(await readJson(req));
       const { user, token } = await authService.login(dto);
-      const res = NextResponse.json({ user });
-      res.cookies.set(AUTH_COOKIE, token, authCookieOptions);
-      return res;
+      return NextResponse.json({
+        message: "Login successfully.",
+        token,
+        user,
+      });
     } catch (error) {
       return handleError(error);
     }
   },
 
-  async logout() {
-    const res = NextResponse.json({ message: "Logged out" });
-    res.cookies.set(AUTH_COOKIE, "", { ...authCookieOptions, maxAge: 0 });
-    return res;
+  // JWTs are stateless: logging out means the client discards its token.
+  // This endpoint only confirms the caller is authenticated.
+  async logout(req: NextRequest) {
+    try {
+      await requireAuth(req);
+      return NextResponse.json({ message: "Logged out successfully" });
+    } catch (error) {
+      return handleError(error);
+    }
   },
 
   async me(req: NextRequest) {
