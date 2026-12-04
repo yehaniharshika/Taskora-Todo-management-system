@@ -26,3 +26,39 @@ export interface TodoUpdateData {
   completedAt?: Date | null;
 }
 
+const orderBy: Record<
+  TodoFilters["sort"],
+  Prisma.TodoOrderByWithRelationInput[]
+> = {
+  newest: [{ createdAt: "desc" }],
+  oldest: [{ createdAt: "asc" }],
+  dueDate: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+  priority: [{ priority: "desc" }, { createdAt: "desc" }], // HIGH first (enum declaration order)
+};
+
+export const todoRepository = {
+  findManyTodosForUser: (userId: string, filters: TodoFilters) =>
+    prisma.todo.findMany({
+      where: {
+        userId,
+        ...(filters.search
+          ? { title: { contains: filters.search, mode: "insensitive" as const } }
+          : {}),
+        ...(filters.status !== "ALL" ? { status: filters.status } : {}),
+        ...(filters.priority !== "ALL" ? { priority: filters.priority } : {}),
+      },
+      orderBy: orderBy[filters.sort],
+    }),
+
+  findTodoByIdForUser: (id: string, userId: string) =>
+    prisma.todo.findFirst({ where: { id, userId } }),
+
+  create: (data: TodoCreateData) => prisma.todo.create({ data }),
+
+  // `userId` in the where clause keeps the ownership check inside the query itself.
+  update: (id: string, userId: string, data: TodoUpdateData) =>
+    prisma.todo.update({ where: { id, userId }, data }),
+
+  delete: (id: string, userId: string) =>
+    prisma.todo.delete({ where: { id, userId } }),
+};
