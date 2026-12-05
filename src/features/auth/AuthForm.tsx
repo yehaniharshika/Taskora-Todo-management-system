@@ -141,7 +141,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   return (
     // h-dvh + overflow-y-auto: the page itself never scrolls on desktop; only very small screens scroll.
     <main className="flex h-dvh overflow-y-auto bg-slate-100 p-3 dark:bg-slate-950 sm:p-4">
-      <div className="relative m-auto grid w-full max-w-5xl overflow-hidden rounded-[2rem] bg-white p-3 shadow-2xl shadow-slate-300/50 dark:bg-slate-900 dark:shadow-black/40 lg:h-[min(740px,calc(100dvh-2rem))] lg:grid-cols-2 lg:p-4">
+      <div className="relative m-auto grid w-full max-w-5xl overflow-hidden rounded-4xl bg-white p-3 shadow-2xl shadow-slate-300/50 dark:bg-slate-900 dark:shadow-black/40 lg:h-[min(740px,calc(100dvh-2rem))] lg:grid-cols-2 lg:p-4">
         {/* soft glows */}
         <div
           aria-hidden
@@ -155,7 +155,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         {/* Brand panel */}
         <section
           className={cn(
-            "relative hidden flex-col justify-between overflow-hidden rounded-[1.5rem] p-8 text-white lg:flex",
+            "relative hidden flex-col justify-between overflow-hidden rounded-3xl p-8 text-white lg:flex",
             isRegister
               ? "bg-linear-to-br from-plum to-brand"
               : "bg-linear-to-br from-brand to-plum",
@@ -245,7 +245,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                     autoComplete={
                       isRegister ? "new-password" : "current-password"
                     }
-                    placeholder="Enter your password"
+                    placeholder="Create your password"
                     aria-invalid={!!errors.password}
                     {...register("password")}
                   />
