@@ -1,4 +1,5 @@
 "use client";
+// Right side of the top bar: notification bell (opens the reminders drawer), theme toggle and the user menu.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
