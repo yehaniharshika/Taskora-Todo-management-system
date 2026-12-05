@@ -1,19 +1,44 @@
 "use client";
-// Dashboard: greeting, key numbers, charts and the todos that need attention.
+
 import { useMemo } from "react";
 import Link from "next/link";
 import { addDays, format, isSameDay, parseISO, subDays } from "date-fns";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlertTriangle, CheckCircle2, Clock3, ListChecks, Plus } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { AlertTriangle, ArrowRight, Bell, CheckCircle2, Clock3, ListChecks, Plus, Sparkles } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { useProfile } from "@/features/profile/useProfile";
 import { useTodos, useUpdateTodo } from "@/features/todos/hooks";
 import { PRIORITY_META, computeStats, isDueToday, isOverdue, sortByDue, type Priority, type Todo } from "@/features/todos/lib";
 import { TodoRow } from "@/features/todos/TodoRow";
 import { useTodoModal } from "@/features/todos/TodoFormModal";
+import { HeroIllustration } from "@/features/dashboard/HeroIllustration";
+import { OPEN_NOTIFICATIONS_EVENT } from "@/features/notifications/events";
 import { useToast } from "@/components/ui/Toaster";
 import { Button, Card, EmptyState, Spinner } from "@/components/ui/ui";
 
-const COLORS = { completed: "#10b981", pending: "#f59e0b", overdue: "#ef4444", created: "#6366f1" };
+const COLORS = { completed: "#2dd4a7", pending: "#ffc857", overdue: "#ff7a90", created: "#5b6cff" };
+
+const tooltipStyle = {
+  borderRadius: 12,
+  border: "1px solid #e2e8f0",
+  boxShadow: "0 8px 24px rgba(15, 23, 42, 0.12)",
+  fontSize: 12,
+};
+const axisTick = { fill: "#94a3b8", fontSize: 12 };
 
 function greeting() {
   const h = new Date().getHours();
@@ -22,13 +47,15 @@ function greeting() {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { greetingName } = useProfile(user?.id, user?.name ?? "");
   const toast = useToast();
   const { data: todos = [], isLoading } = useTodos();
   const { openCreate, openEdit } = useTodoModal();
   const update = useUpdateTodo();
 
   const stats = useMemo(() => computeStats(todos), [todos]);
-  const focusCount = useMemo(() => todos.filter((t) => isOverdue(t) || isDueToday(t)).length, [todos]);
+  const focusCount = useMemo(() => todos.filter((t) => t.status === "PENDING" && (isOverdue(t) || isDueToday(t))).length, [todos]);
+  const dueTodayCount = useMemo(() => todos.filter((t) => t.status === "PENDING" && isDueToday(t)).length, [todos]);
 
   const donut = [
     { name: "Completed", value: stats.completed, color: COLORS.completed },
@@ -63,10 +90,16 @@ export default function DashboardPage() {
   }
 
   const cards = [
-    { label: "Total todos", value: stats.total, icon: ListChecks, color: "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300" },
-    { label: "Pending", value: stats.pending, icon: Clock3, color: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300" },
-    { label: "Completed", value: stats.completed, icon: CheckCircle2, color: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300" },
-    { label: "Overdue", value: stats.overdue, icon: AlertTriangle, color: "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300" },
+    { label: "Total todos", value: stats.total, hint: "Everything you track", icon: ListChecks, tint: "from-brand to-plum" },
+    { label: "Pending", value: stats.pending, hint: `${dueTodayCount} due today`, icon: Clock3, tint: "from-amber-400 to-orange-500" },
+    { label: "Completed", value: stats.completed, hint: `${stats.completionRate}% done`, icon: CheckCircle2, tint: "from-emerald-400 to-teal-500" },
+    {
+      label: "Overdue",
+      value: stats.overdue,
+      hint: stats.overdue > 0 ? "Needs attention" : "All clear",
+      icon: AlertTriangle,
+      tint: "from-rose-400 to-red-500",
+    },
   ];
 
   if (isLoading) {
@@ -79,36 +112,55 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 p-6 text-white shadow-lg shadow-indigo-600/20 sm:p-8">
-        <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" />
-        <div className="absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-white/10" />
-        <div className="relative">
+      {/* Hero banner */}
+      <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-brand via-brand to-plum p-6 text-white shadow-xl shadow-brand/25 sm:p-8 md:min-h-[215px]">
+        <div aria-hidden className="absolute -right-10 -top-12 h-52 w-52 rounded-full bg-white/10" />
+        <div aria-hidden className="absolute -bottom-20 right-44 h-44 w-44 rounded-full bg-white/10" />
+
+        <div className="relative max-w-md">
           <h1 className="text-2xl font-bold sm:text-3xl">
-            {greeting()}, {user?.name.split(" ")[0]}!
+            {greeting()}, {greetingName}!
           </h1>
-          <p className="mt-1.5 text-indigo-100">
+          <p className="mt-1.5 text-white/85">
             {focusCount > 0
-              ? `${focusCount} ${focusCount === 1 ? "task needs" : "tasks need"} your attention today.`
+              ? `You have ${focusCount} ${focusCount === 1 ? "task" : "tasks"} that need your attention today. Let's get started!`
               : "You are all caught up. Nice work!"}
           </p>
+
           <div className="mt-5 flex items-center gap-3">
-            <div className="h-2 w-48 overflow-hidden rounded-full bg-white/25">
+            <div className="h-2 w-44 overflow-hidden rounded-full bg-white/25">
               <div className="h-full rounded-full bg-white transition-all" style={{ width: `${stats.completionRate}%` }} />
             </div>
             <span className="text-sm font-medium">{stats.completionRate}% completed</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(OPEN_NOTIFICATIONS_EVENT))}
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2 text-sm font-medium backdrop-blur transition hover:bg-white/25"
+          >
+            <Bell className="h-4 w-4" />
+            View today&apos;s tasks
+            <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
+
+        <HeroIllustration className="pointer-events-none absolute -bottom-1 right-4 hidden h-[215px] w-auto md:block lg:right-10" />
       </section>
 
+      {/* Key numbers */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map(({ label, value, icon: Icon, color }) => (
-          <Card key={label} className="flex items-center gap-4 p-5">
-            <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${color}`}>
-              <Icon className="h-6 w-6" />
-            </span>
-            <div>
-              <p className="text-sm text-slate-500">{label}</p>
-              <p className="text-3xl font-bold text-slate-900 dark:text-white">{value}</p>
+        {cards.map(({ label, value, hint, icon: Icon, tint }) => (
+          <Card key={label} className="p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-slate-500">{label}</p>
+                <p className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">{value}</p>
+                <p className="mt-1 text-xs text-slate-500">{hint}</p>
+              </div>
+              <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br text-white shadow-lg ${tint}`}>
+                <Icon className="h-6 w-6" />
+              </span>
             </div>
           </Card>
         ))}
@@ -133,18 +185,22 @@ export default function DashboardPage() {
           <section className="grid gap-6 lg:grid-cols-3">
             <Card className="p-5">
               <h2 className="font-semibold text-slate-900 dark:text-white">Status overview</h2>
-              <div className="h-64">
+              <div className="relative h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={donut} dataKey="value" nameKey="name" innerRadius={60} outerRadius={90} paddingAngle={3}>
+                    <Pie data={donut} dataKey="value" nameKey="name" cy="46%" innerRadius={60} outerRadius={88} paddingAngle={3} stroke="none">
                       {donut.map((d) => (
                         <Cell key={d.name} fill={d.color} />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip contentStyle={tooltipStyle} />
                     <Legend />
                   </PieChart>
                 </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-8">
+                  <span className="text-3xl font-bold text-slate-900 dark:text-white">{stats.completionRate}%</span>
+                  <span className="text-xs text-slate-500">completed</span>
+                </div>
               </div>
             </Card>
 
@@ -154,10 +210,10 @@ export default function DashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={priorityData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b822" />
-                    <XAxis dataKey="name" tick={{ fill: "#94a3b8", fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <YAxis allowDecimals={false} tick={{ fill: "#94a3b8", fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <Tooltip />
-                    <Bar dataKey="count" name="Pending" radius={[8, 8, 0, 0]}>
+                    <XAxis dataKey="name" tick={axisTick} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={axisTick} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#94a3b81a" }} />
+                    <Bar dataKey="count" name="Pending" radius={[10, 10, 0, 0]}>
                       {priorityData.map((d) => (
                         <Cell key={d.name} fill={d.color} />
                       ))}
@@ -171,37 +227,66 @@ export default function DashboardPage() {
               <h2 className="font-semibold text-slate-900 dark:text-white">Last 7 days</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={weekly}>
+                  <AreaChart data={weekly}>
+                    <defs>
+                      <linearGradient id="gCreated" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={COLORS.created} stopOpacity={0.35} />
+                        <stop offset="95%" stopColor={COLORS.created} stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="gCompleted" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={COLORS.completed} stopOpacity={0.35} />
+                        <stop offset="95%" stopColor={COLORS.completed} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b822" />
-                    <XAxis dataKey="day" tick={{ fill: "#94a3b8", fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <YAxis allowDecimals={false} tick={{ fill: "#94a3b8", fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <Tooltip />
+                    <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={axisTick} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} />
                     <Legend />
-                    <Bar dataKey="Created" fill={COLORS.created} radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="Completed" fill={COLORS.completed} radius={[6, 6, 0, 0]} />
-                  </BarChart>
+                    <Area type="monotone" dataKey="Created" stroke={COLORS.created} strokeWidth={2.5} fill="url(#gCreated)" />
+                    <Area type="monotone" dataKey="Completed" stroke={COLORS.completed} strokeWidth={2.5} fill="url(#gCompleted)" />
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
             </Card>
           </section>
 
-          <Card>
-            <div className="flex items-center justify-between px-5 pb-2 pt-5">
-              <h2 className="font-semibold text-slate-900 dark:text-white">Due soon</h2>
-              <Link href="/reminders" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
-                View reminders
-              </Link>
-            </div>
-            {upcoming.length === 0 ? (
-              <p className="px-5 pb-6 pt-2 text-sm text-slate-500">Nothing is due in the next 3 days.</p>
-            ) : (
-              <div className="divide-y divide-slate-100 pb-2 dark:divide-slate-800">
-                {upcoming.map((todo) => (
-                  <TodoRow key={todo.id} todo={todo} onToggle={toggle} onEdit={openEdit} />
-                ))}
+          <section className="grid gap-6 lg:grid-cols-3">
+            <Card className="lg:col-span-2">
+              <div className="flex items-center justify-between px-5 pb-2 pt-5">
+                <h2 className="font-semibold text-slate-900 dark:text-white">Due soon</h2>
+                <Link href="/reminders" className="text-sm font-medium text-brand hover:text-brand-dark">
+                  View reminders
+                </Link>
               </div>
-            )}
-          </Card>
+              {upcoming.length === 0 ? (
+                <p className="px-5 pb-6 pt-2 text-sm text-slate-500">Nothing is due in the next 3 days.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 pb-2 dark:divide-slate-800">
+                  {upcoming.map((todo) => (
+                    <TodoRow key={todo.id} todo={todo} onToggle={toggle} onEdit={openEdit} />
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card className="relative overflow-hidden border-0 bg-linear-to-br from-ink to-brand p-6 text-white">
+              <div aria-hidden className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
+              <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <h2 className="relative mt-4 text-lg font-semibold">Ask Taskora AI</h2>
+              <p className="relative mt-1 text-sm text-white/75">
+                Plan your day, add tasks by typing naturally, or break a big task into small steps.
+              </p>
+              <Link
+                href="/assistant"
+                className="relative mt-5 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-brand transition hover:bg-white/90"
+              >
+                Open assistant <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Card>
+          </section>
         </>
       )}
     </div>

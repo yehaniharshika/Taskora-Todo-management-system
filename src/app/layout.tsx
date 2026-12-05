@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { Fredoka } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-import { APP_NAME } from "@/lib/constants";
 
 // Fredoka is a variable font, so every weight (300-700) is available.
 const fredoka = Fredoka({
@@ -13,7 +12,7 @@ const fredoka = Fredoka({
 });
 
 export const metadata: Metadata = {
-  title: `${APP_NAME} - Todo manager`,
+  title: "Taskora",
   description: "Plan your day, track your tasks and never miss a deadline.",
 };
 

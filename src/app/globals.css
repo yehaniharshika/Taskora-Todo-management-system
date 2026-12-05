@@ -65,6 +65,14 @@
   10%, 90% { opacity: 1; }
   100% { transform: translateY(340px) rotate(300deg); opacity: 0; }
 }
+@keyframes sway {
+  0% { transform: rotate(-4deg); }
+  100% { transform: rotate(4deg); }
+}
+@keyframes tap {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-5px); }
+}
 
 [class*="anim-"] {
   transform-box: fill-box;
@@ -84,8 +92,70 @@
 .anim-puff { animation: puff 2.2s ease-out infinite; }
 .anim-drift { animation: drift 7s ease-in-out infinite alternate; }
 .anim-fall { animation: fall 6s linear infinite; }
+.anim-sway { transform-origin: 50% 100%; animation: sway 3.4s ease-in-out infinite alternate; }
+.anim-tap { animation: tap 1.6s ease-in-out infinite; }
+
+/* ---------- Logo animation (used by components/ui/logo.tsx) ---------- */
+@keyframes logo-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-5px) rotate(3deg); }
+}
+@keyframes logo-halo {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 0.8; transform: scale(1.2); }
+}
+@keyframes logo-spark {
+  0%, 100% { opacity: 0; transform: scale(0); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.logo-bob { animation: logo-bob 3.2s ease-in-out infinite; }
+.logo-halo { animation: logo-halo 3.2s ease-in-out infinite; }
+.logo-spark { animation: logo-spark 2.4s ease-in-out infinite; }
 
 /* People who prefer less motion get a still picture */
 @media (prefers-reduced-motion: reduce) {
-  [class*="anim-"] { animation: none !important; }
+  [class*="anim-"],
+  .logo-bob,
+  .logo-halo,
+  .logo-spark {
+    animation: none !important;
+  }
 }
+
+/* ---------- Header / drawer / dashboard extras ---------- */
+@keyframes drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(16deg); }
+  30% { transform: rotate(-14deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-8deg); }
+  75% { transform: rotate(4deg); }
+}
+@keyframes draw-long {
+  0%, 8% { stroke-dashoffset: 1; opacity: 0; }
+  9% { opacity: 1; }
+  30%, 86% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 1; opacity: 0; }
+}
+@keyframes wave {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(-9deg); }
+}
+.animate-drawer-in { animation: drawer-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-fade-in { animation: fade-in 0.2s ease both; }
+.animate-pop-in { animation: pop-in 0.16s ease-out both; }
+.animate-bell-ring { transform-origin: 50% 10%; animation: bell-ring 0.9s ease-in-out; }
+.anim-draw { stroke-dasharray: 1; animation: draw-long 5s ease-in-out infinite; }
+.anim-wave { animation: wave 1.8s ease-in-out infinite; }
