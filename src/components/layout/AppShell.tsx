@@ -105,19 +105,18 @@ function Sidebar({
         open ? "translate-x-0" : "-translate-x-full",
       )}
     >
-      <div className="flex h-20 items-center justify-between px-5">
-        <Link href="/dashboard" className="flex items-center">
-          {/* The sidebar is dark in both themes, so a white pill keeps the logo's original colours readable.
-              Prefer no pill? Remove the span and use <Logo size={52} tone="white" /> (needs a transparent PNG). */}
-          <span className="rounded-2xl bg-white/95 px-3 py-1.5 shadow-sm">
-            <Logo size={52} />
-          </span>
+      <div className="relative flex h-24 items-center justify-center border-b border-slate-800 px-5">
+        <Link href="/dashboard" aria-label="Go to dashboard">
+          <Logo
+            size={56}
+            className="[&_img]:filter-[drop-shadow(0_0_1px_white)_drop-shadow(0_0_1px_white)_drop-shadow(0_0_2px_white)]"
+          />
         </Link>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close menu"
-          className="rounded-lg p-1.5 hover:bg-slate-800 lg:hidden"
+          className="absolute right-3 top-3 rounded-lg p-1.5 hover:bg-slate-800 lg:hidden"
         >
           <X className="h-5 w-5" />
         </button>
