@@ -2,7 +2,16 @@
 // My Todos: search, filter, sort, paginate, complete, edit and delete (all backed by the API).
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, ListChecks, Plus, Search, SearchX } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  ListChecks,
+  Plus,
+  Search,
+  SearchX,
+} from "lucide-react";
 import { useDeleteTodo, useTodos, useUpdateTodo, type TodoFilters } from "@/features/todos/hooks";
 import { computeStats, type Todo } from "@/features/todos/lib";
 import { TodoRow } from "@/features/todos/TodoRow";
@@ -12,10 +21,33 @@ import { Button, Card, EmptyState, Modal, Spinner, inputClass } from "@/componen
 import { cn, useDebounce } from "@/lib/utils";
 
 const PAGE_SIZE = 8;
-const TABS = [
-  { value: "all", label: "All" },
-  { value: "pending", label: "Pending" },
-  { value: "completed", label: "Completed" },
+
+// The three status "cards" that replace the plain tabs. Each has its own colour.
+const STATUS_CARDS = [
+  {
+    value: "all",
+    label: "All tasks",
+    icon: ListChecks,
+    gradient: "from-brand to-plum",
+    shadow: "shadow-brand/30",
+    soft: "bg-brand/10 text-brand",
+  },
+  {
+    value: "pending",
+    label: "Pending",
+    icon: Clock3,
+    gradient: "from-amber-400 to-orange-500",
+    shadow: "shadow-orange-500/30",
+    soft: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
+  },
+  {
+    value: "completed",
+    label: "Completed",
+    icon: CheckCircle2,
+    gradient: "from-emerald-400 to-teal-500",
+    shadow: "shadow-emerald-500/30",
+    soft: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
+  },
 ] as const;
 
 export default function TodosPage() {
@@ -78,37 +110,92 @@ function TodosContent() {
   const filtering = debouncedSearch !== "" || status !== "all" || priority !== "all";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">My Todos</h1>
-          <p className="text-sm text-slate-500">Everything you need to get done, in one place.</p>
-        </div>
-        <Button onClick={() => openCreate()}>
-          <Plus className="h-4 w-4" />
-          Add Todo
-        </Button>
+    <div className="relative isolate space-y-6">
+      {/* Soft moving colour blobs behind the page */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 -z-10 h-80 overflow-hidden">
+        <div className="animate-blob absolute -left-10 top-0 h-56 w-56 rounded-full bg-brand/15 blur-3xl" />
+        <div className="animate-blob absolute right-0 top-10 h-64 w-64 rounded-full bg-plum/15 blur-3xl [animation-delay:-6s]" />
+        <div className="animate-blob absolute left-1/2 top-28 h-40 w-40 rounded-full bg-mint/15 blur-3xl [animation-delay:-3s]" />
       </div>
 
-      <Card className="p-4">
-        <div className="mb-4 inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-          {TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => setStatus(tab.value)}
-              className={cn(
-                "rounded-lg px-4 py-1.5 text-sm font-medium transition",
-                status === tab.value
-                  ? "bg-white text-indigo-600 shadow-sm dark:bg-slate-900 dark:text-indigo-300"
-                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
-              )}
-            >
-              {tab.label} <span className="ml-1 text-xs opacity-70">{counts[tab.value]}</span>
-            </button>
-          ))}
+      {/* Header */}
+      <div className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            My{" "}
+            <span className="bg-linear-to-r from-brand to-plum bg-clip-text text-transparent">Todos</span>
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">Everything you need to get done, in one place.</p>
+          <div className="mt-3 flex items-center gap-3">
+            <div className="h-2 w-48 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-linear-to-r from-brand to-mint transition-all duration-700"
+                style={{ width: `${stats.completionRate}%` }}
+              />
+            </div>
+            <span className="text-xs font-medium text-slate-500">{stats.completionRate}% done</span>
+          </div>
         </div>
 
+        <button
+          type="button"
+          onClick={() => openCreate()}
+          className="inline-flex items-center gap-2 rounded-xl bg-linear-to-r from-brand to-plum px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/30 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-brand/40 active:translate-y-0"
+        >
+          <Plus className="h-4 w-4" />
+          Add Todo
+        </button>
+      </div>
+
+      {/* Status cards (act as the status filter) */}
+      <div className="animate-fade-up grid grid-cols-3 gap-3 [animation-delay:80ms]">
+        {STATUS_CARDS.map((c) => {
+          const active = status === c.value;
+          const Icon = c.icon;
+          return (
+            <button
+              key={c.value}
+              type="button"
+              onClick={() => setStatus(c.value)}
+              aria-pressed={active}
+              className={cn(
+                "relative overflow-hidden rounded-2xl border p-3 text-left transition-all duration-200 sm:p-4",
+                active
+                  ? cn("-translate-y-0.5 border-transparent bg-linear-to-br text-white shadow-lg", c.gradient, c.shadow)
+                  : "border-slate-200/80 bg-white/80 backdrop-blur hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/80"
+              )}
+            >
+              {active && <span aria-hidden className="absolute -right-5 -top-5 h-20 w-20 rounded-full bg-white/15" />}
+              <div className="relative flex items-center justify-between gap-2">
+                <div>
+                  <p className={cn("text-xs font-medium sm:text-sm", active ? "text-white/85" : "text-slate-500")}>
+                    {c.label}
+                  </p>
+                  <p
+                    className={cn(
+                      "mt-0.5 text-2xl font-bold sm:text-3xl",
+                      !active && "text-slate-900 dark:text-white"
+                    )}
+                  >
+                    {counts[c.value]}
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    "hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex",
+                    active ? "bg-white/20 text-white" : c.soft
+                  )}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search / filter / sort */}
+      <div className="animate-fade-up rounded-2xl border border-slate-200/80 bg-white/80 p-4 shadow-sm backdrop-blur [animation-delay:140ms] dark:border-slate-800 dark:bg-slate-900/80">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -133,53 +220,65 @@ function TodosContent() {
             <option value="priority">Sort: Priority</option>
           </select>
         </div>
-      </Card>
+      </div>
 
-      <Card className={cn("overflow-hidden transition-opacity", isFetching && !isLoading && "opacity-70")}>
+      {/* Task cards */}
+      <div className={cn("space-y-3 transition-opacity", isFetching && !isLoading && "opacity-70")}>
         {isLoading ? (
-          <div className="flex justify-center py-16">
-            <Spinner className="h-8 w-8" />
-          </div>
+          <Card>
+            <div className="flex justify-center py-16">
+              <Spinner className="h-8 w-8" />
+            </div>
+          </Card>
         ) : todos.length === 0 ? (
-          filtering ? (
-            <EmptyState
-              icon={<SearchX className="h-7 w-7" />}
-              title="No matching todos"
-              text="Try a different search or clear the filters."
-              action={
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setSearch("");
-                    setStatus("all");
-                    setPriority("all");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState
-              icon={<ListChecks className="h-7 w-7" />}
-              title="No todos yet"
-              text="Add your first todo and start getting things done."
-              action={
-                <Button onClick={() => openCreate()}>
-                  <Plus className="h-4 w-4" />
-                  Add Todo
-                </Button>
-              }
-            />
-          )
+          <Card>
+            {filtering ? (
+              <EmptyState
+                icon={<SearchX className="h-7 w-7" />}
+                title="No matching todos"
+                text="Try a different search or clear the filters."
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSearch("");
+                      setStatus("all");
+                      setPriority("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<ListChecks className="h-7 w-7" />}
+                title="No todos yet"
+                text="Add your first todo and start getting things done."
+                action={
+                  <Button onClick={() => openCreate()}>
+                    <Plus className="h-4 w-4" />
+                    Add Todo
+                  </Button>
+                }
+              />
+            )}
+          </Card>
         ) : (
           <>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {visible.map((todo) => (
-                <TodoRow key={todo.id} todo={todo} onToggle={toggle} onEdit={openEdit} onDelete={setDeleting} />
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-500 dark:border-slate-800">
+            {visible.map((todo, i) => (
+              <TodoRow
+                key={todo.id}
+                variant="card"
+                index={i}
+                todo={todo}
+                onToggle={toggle}
+                onEdit={openEdit}
+                onDelete={setDeleting}
+              />
+            ))}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-2 text-sm text-slate-500">
               <span>
                 Showing {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, todos.length)} of {todos.length} todos
               </span>
@@ -199,7 +298,7 @@ function TodosContent() {
             </div>
           </>
         )}
-      </Card>
+      </div>
 
       <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Delete todo?">
         <p className="text-sm text-slate-600 dark:text-slate-300">
