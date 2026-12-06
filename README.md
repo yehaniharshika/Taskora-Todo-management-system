@@ -318,7 +318,7 @@ Example validation error:
 
 ## Live Demo
 
-**Live Application:** `YOUR_DEPLOYED_APP_URL`
+**Live Application:** [Taskora.app](https://taskora-todo-management-system.vercel.app/)
 
 ## Security
 
