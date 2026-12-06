@@ -1,6 +1,27 @@
 import { z } from "zod";
 
-const email = z.string().trim().toLowerCase().email("Invalid email address");
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email("Please enter a valid email address")
+  .refine(
+    (value) => {
+      const blockedDomains = [
+        "example.com",
+        "example.org",
+        "example.net",
+        "test.com",
+      ];
+
+      const domain = value.split("@")[1];
+
+      return !blockedDomains.includes(domain);
+    },
+    {
+      message: "Please enter a valid email address",
+    },
+  );
 
 const strongPassword = z
   .string()
