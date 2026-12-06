@@ -6,7 +6,15 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Link2, Loader2, MailCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Link2,
+  Loader2,
+  MailCheck,
+} from "lucide-react";
 import { Field } from "@/components/ui/ui";
 import { Logo } from "@/components/ui/logo";
 import { useToast } from "@/components/ui/Toaster";
@@ -40,7 +48,8 @@ const buildSchema = (mode: Mode) =>
       if (mode !== "reset" && !emailSchema.safeParse(v.email).success)
         add("email", "Enter a valid email address");
 
-      if (mode === "login" && !v.password) add("password", "Password is required");
+      if (mode === "login" && !v.password)
+        add("password", "Password is required");
 
       if (mode === "register" && v.name.length < 2)
         add("name", "Name must be at least 2 characters");
@@ -53,7 +62,8 @@ const buildSchema = (mode: Mode) =>
         else if (!/[0-9]/.test(v.password))
           add("password", "Password must contain a number");
 
-        if (!v.confirmPassword) add("confirmPassword", "Please confirm your password");
+        if (!v.confirmPassword)
+          add("confirmPassword", "Please confirm your password");
         else if (v.confirmPassword !== v.password)
           add("confirmPassword", "Passwords do not match");
       }
@@ -84,7 +94,9 @@ async function postJson(url: string, body: unknown) {
   }
   if (response.ok) return;
   const data = await response.json().catch(() => null);
-  throw new Error(data?.message ?? data?.error ?? "Something went wrong. Please try again.");
+  throw new Error(
+    data?.message ?? data?.error ?? "Something went wrong. Please try again.",
+  );
 }
 
 // Soft, filled inputs. The focus colour follows the page: brand (login) or plum (sign up).
@@ -148,7 +160,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [token, setToken] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    if (isReset) setToken(new URLSearchParams(window.location.search).get("token"));
+    if (isReset)
+      setToken(new URLSearchParams(window.location.search).get("token"));
   }, [isReset]);
 
   const {
@@ -168,7 +181,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const fieldClass = cn(
     fieldBase,
     isRegister ? "px-3.5 py-2.5 text-sm" : "px-4 py-3",
-    isRegister ? "focus:border-plum focus:ring-plum/15" : "focus:border-brand focus:ring-brand/15",
+    isRegister
+      ? "focus:border-plum focus:ring-plum/15"
+      : "focus:border-brand focus:ring-brand/15",
   );
   const buttonClass = cn(
     "flex w-full items-center justify-center gap-2 rounded-xl font-semibold text-white shadow-lg transition",
@@ -184,12 +199,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setFormError("");
     try {
       if (isForgot) {
-        await postJson("/api/auth/forgot-password", { email: values.email.trim() });
+        await postJson("/api/auth/forgot-password", {
+          email: values.email.trim(),
+        });
         setSentTo(values.email.trim());
         return;
       }
       if (isReset) {
-        await postJson("/api/auth/reset-password", { token, password: values.password });
+        await postJson("/api/auth/reset-password", {
+          token,
+          password: values.password,
+        });
         toast.success("Password updated. You can log in now.");
         setResetDone(true);
         return;
@@ -201,10 +221,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
           values.email.trim(),
           values.password,
         );
-        toast.success("Account created. Welcome aboard!");
-      } else {
-        await login(values.email.trim(), values.password);
+        toast.success("Account created successfully. Please log in.");
+        router.replace("/login");
+        return;
       }
+      await login(values.email.trim(), values.password);
       router.replace("/dashboard");
     } catch (error) {
       if (error instanceof ApiError) {
@@ -236,7 +257,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   const backToLogin = (
     <p className="mt-4 text-center text-sm">
-      <Link href="/login" className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline">
+      <Link
+        href="/login"
+        className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline"
+      >
         <ArrowLeft className="h-4 w-4" />
         Back to login
       </Link>
@@ -288,7 +312,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
         {/* Form */}
         <section className="relative flex overflow-y-auto px-4 py-4 sm:px-10">
           <div className="m-auto w-full max-w-sm">
-            <div className={cn("flex justify-center", isRegister ? "mb-1" : "mb-2")}>
+            <div
+              className={cn(
+                "flex justify-center",
+                isRegister ? "mb-1" : "mb-2",
+              )}
+            >
               <Logo size={isRegister ? 44 : 64} />
             </div>
 
@@ -300,8 +329,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
                 text={
                   <>
                     If an account exists for{" "}
-                    <span className="font-medium text-slate-700 dark:text-slate-200">{sentTo}</span>, we have sent a
-                    link to reset your password. It may take a minute to arrive.
+                    <span className="font-medium text-slate-700 dark:text-slate-200">
+                      {sentTo}
+                    </span>
+                    , we have sent a link to reset your password. It may take a
+                    minute to arrive.
                   </>
                 }
               >
@@ -336,7 +368,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
                 title="Link not valid"
                 text="This reset link is missing or incomplete. Request a new one and try again."
               >
-                <Link href="/forgot-password" className={cn(buttonClass, "mt-5")}>
+                <Link
+                  href="/forgot-password"
+                  className={cn(buttonClass, "mt-5")}
+                >
                   Request a new link
                 </Link>
               </Notice>
@@ -352,12 +387,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
                 >
                   {t.heading}
                 </h2>
-                <p className="mt-1 text-center text-sm text-slate-500">{t.sub}</p>
+                <p className="mt-1 text-center text-sm text-slate-500">
+                  {t.sub}
+                </p>
 
                 <form
                   onSubmit={handleSubmit(onSubmit)}
                   noValidate
-                  className={cn(isRegister ? "mt-3 space-y-2.5" : "mt-4 space-y-3")}
+                  className={cn(
+                    isRegister ? "mt-3 space-y-2.5" : "mt-4 space-y-3",
+                  )}
                 >
                   {formError && (
                     <p
@@ -368,7 +407,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
                       {isReset && (
                         <>
                           {" "}
-                          <Link href="/forgot-password" className="font-semibold underline">
+                          <Link
+                            href="/forgot-password"
+                            className="font-semibold underline"
+                          >
                             Request a new link
                           </Link>
                         </>
@@ -417,7 +459,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
                           className={cn(fieldClass, "pr-12")}
                           type={showPassword ? "text" : "password"}
                           autoComplete={
-                            isRegister || isReset ? "new-password" : "current-password"
+                            isRegister || isReset
+                              ? "new-password"
+                              : "current-password"
                           }
                           placeholder={
                             isRegister
@@ -433,7 +477,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
                         <button
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-label={
+                            showPassword ? "Hide password" : "Show password"
+                          }
                           className={eyeButton}
                         >
                           {showPassword ? (
@@ -466,9 +512,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
                             className={cn(
                               "h-1.5 flex-1 rounded-full transition-colors",
                               score >= i
-                                ? ["bg-coral", "bg-sun", "bg-lime-400", "bg-mint"][
-                                    score - 1
-                                  ]
+                                ? [
+                                    "bg-coral",
+                                    "bg-sun",
+                                    "bg-lime-400",
+                                    "bg-mint",
+                                  ][score - 1]
                                 : "bg-slate-200 dark:bg-slate-700",
                             )}
                           />
@@ -476,7 +525,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
                       </div>
 
                       <Field
-                        label={isReset ? "Confirm new password" : "Confirm password"}
+                        label={
+                          isReset ? "Confirm new password" : "Confirm password"
+                        }
                         error={errors.confirmPassword?.message}
                       >
                         <div className="relative">
@@ -514,7 +565,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
                     disabled={isSubmitting}
                     className={cn(buttonClass, isRegister && "mt-1")}
                   >
-                    {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />}
+                    {isSubmitting && (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    )}
                     {t.button}
                   </button>
                 </form>
@@ -528,7 +581,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
                       isRegister ? "mt-3" : "mt-4",
                     )}
                   >
-                    {isRegister ? "Already have an account? " : "New to Taskora? "}
+                    {isRegister
+                      ? "Already have an account? "
+                      : "New to Taskora? "}
                     <Link
                       href={isRegister ? "/login" : "/register"}
                       className={cn(
@@ -565,10 +620,17 @@ function Notice({
 }) {
   return (
     <div className="text-center">
-      <span className={cn("mx-auto mt-2 flex h-16 w-16 items-center justify-center rounded-2xl", tone)}>
+      <span
+        className={cn(
+          "mx-auto mt-2 flex h-16 w-16 items-center justify-center rounded-2xl",
+          tone,
+        )}
+      >
         {icon}
       </span>
-      <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{title}</h2>
+      <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+        {title}
+      </h2>
       <p className="mt-2 text-sm text-slate-500">{text}</p>
       {children}
     </div>
