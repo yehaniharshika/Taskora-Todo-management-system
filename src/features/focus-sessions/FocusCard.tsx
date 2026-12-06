@@ -5,7 +5,7 @@ export function FocusCard({ className, children }: { className?: string; childre
   return (
     <section
       className={cn(
-        "rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-lg shadow-black/20",
+        "rounded-3xl border border-white/10 bg-white/4 p-5 shadow-lg shadow-black/20",
         className
       )}
     >
