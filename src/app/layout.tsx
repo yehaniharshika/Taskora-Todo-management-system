@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Fredoka } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
+import browserLogo from "@/assets/browser-logo.png";
 
 // Fredoka is a variable font, so every weight (300-700) is available.
 const fredoka = Fredoka({
@@ -13,6 +14,7 @@ const fredoka = Fredoka({
 
 export const metadata: Metadata = {
   title: "Taskora",
+  icons: { icon: browserLogo.src },
   description: "Plan your day, track your tasks and never miss a deadline.",
 };
 
