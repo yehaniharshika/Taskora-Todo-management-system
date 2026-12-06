@@ -86,12 +86,12 @@ export const focusSessionService = {
       tasks.set(s.todoId, task);
     }
 
-    const todoIds = [...tasks.keys()].filter((id): id is string => id !== null);
+    const todoIds = Array.from(tasks.keys()).filter((id): id is string => id !== null);
     const titles = new Map(
       (await focusSessionRepository.findTodoTitles(userId, todoIds)).map((t) => [t.id, t.title] as const)
     );
 
-    const byTask = [...tasks.entries()]
+    const byTask = Array.from(tasks.entries())
       .map(([todoId, value]) => ({
         todoId,
         title: todoId ? (titles.get(todoId) ?? "Deleted task") : "Free focus",
@@ -110,7 +110,7 @@ export const focusSessionService = {
       stoppedSessions: sessionCount - completedSessions,
       averageSessionSec: sessionCount > 0 ? Math.round(totalSec / sessionCount) : 0,
       today: { seconds: today?.seconds ?? 0, sessions: today?.sessions ?? 0 },
-      daily: [...daily.values()],
+      daily: Array.from(daily.values()),
       byTask,
     };
   },

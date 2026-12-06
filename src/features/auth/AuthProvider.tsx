@@ -15,7 +15,8 @@ interface AuthContextValue {
   user: User | null;
   status: Status;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  // verificationRequired: true when the user must click a link in an email before they can log in.
+  register: (name: string, email: string, password: string) => Promise<{ verificationRequired: boolean }>;
   logout: () => void;
 }
 
@@ -65,14 +66,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus("authenticated");
   }, []);
 
-  // The API's register endpoint only creates the account, so sign the new user in right after.
-  const register = useCallback(
-    async (name: string, email: string, password: string) => {
-      await api("/api/auth/register", { method: "POST", body: { name, email, password }, auth: false });
-      await login(email, password);
-    },
-    [login]
-  );
+  // Only creates the account. The user logs in afterwards (after verifying their email, when that is required).
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    const data = await api<{ verificationRequired?: boolean }>("/api/auth/register", {
+      method: "POST",
+      body: { name, email, password },
+      auth: false,
+    });
+    return { verificationRequired: data.verificationRequired !== false };
+  }, []);
 
   const logout = useCallback(() => {
     api("/api/auth/logout", { method: "POST" }).catch(() => undefined); // stateless JWT: the client simply discards it

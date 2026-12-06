@@ -31,7 +31,15 @@ interface FormValues {
   confirmPassword: string;
 }
 
-const emailSchema = z.string().email();
+// Same rules as the backend (auth.dto.ts): a valid address that is not on a fake-domain list.
+const BLOCKED_EMAIL_DOMAINS = ["example.com", "example.org", "example.net", "test.com"];
+const MAX_PASSWORD = 15;
+
+function isValidEmail(value: string) {
+  const email = value.trim().toLowerCase();
+  if (!z.string().email().safeParse(email).success) return false;
+  return !BLOCKED_EMAIL_DOMAINS.includes(email.split("@")[1]);
+}
 
 const buildSchema = (mode: Mode) =>
   z
@@ -45,7 +53,7 @@ const buildSchema = (mode: Mode) =>
       const add = (path: string, message: string) =>
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
 
-      if (mode !== "reset" && !emailSchema.safeParse(v.email).success)
+      if (mode !== "reset" && !isValidEmail(v.email))
         add("email", "Enter a valid email address");
 
       if (mode === "login" && !v.password)
@@ -57,6 +65,8 @@ const buildSchema = (mode: Mode) =>
       if (mode === "register" || mode === "reset") {
         if (v.password.length < 8)
           add("password", "Password must be at least 8 characters");
+        else if (v.password.length > MAX_PASSWORD)
+          add("password", `Password must be at most ${MAX_PASSWORD} characters`);
         else if (!/[A-Za-z]/.test(v.password))
           add("password", "Password must contain a letter");
         else if (!/[0-9]/.test(v.password))
@@ -78,7 +88,6 @@ function strength(password: string) {
   return score;
 }
 
-// Calls for the forgot / reset password flow. Change the URLs if your auth routes are named differently.
 //   POST /api/auth/forgot-password  { email }            -> 200 (always, so nobody can probe which emails exist)
 //   POST /api/auth/reset-password   { token, password }  -> 200, or 400 { message } for a bad / expired token
 async function postJson(url: string, body: unknown) {
@@ -450,7 +459,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                       error={errors.password?.message}
                       hint={
                         isRegister || isReset
-                          ? "At least 8 characters, with a letter and a number."
+                          ? "8 to 15 characters, with a letter and a number."
                           : undefined
                       }
                     >
