@@ -1,12 +1,15 @@
 "use client";
-// Right-hand side of the focus screen: the selected day's sessions as a timeline, and a 4-week progress heatmap.
-import { useMemo, useState } from "react";
+// Focus screen panels: the selected day's sessions, and the statistics graph (with the 4-week progress report in a pop-up).
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { addDays, format, isSameDay, parseISO, startOfDay, startOfWeek, subDays, subWeeks } from "date-fns";
+import { Flame, X } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Todo } from "@/features/todos/lib";
 import { cn } from "@/lib/utils";
 import { FocusCard, FocusCardTitle } from "./FocusCard";
 import { formatDuration } from "./format";
-import type { FocusSessionDto } from "./hooks";
+import { useFocusStats, type FocusSessionDto } from "./hooks";
 
 // numbers behind the cards
 const DAILY_GOAL_MIN = 120;
@@ -84,7 +87,7 @@ function DayCard({ sessions, todos, totals }: { sessions: FocusSessionDto[]; tod
   const goalPct = Math.min(100, Math.round((totalSec / 60 / DAILY_GOAL_MIN) * 100));
 
   return (
-    <FocusCard>
+    <FocusCard className="flex min-h-0 flex-1 flex-col">
       <div className="grid grid-cols-7 gap-2">
         {days.map((d) => {
           const active = isSameDay(d, selected);
@@ -124,7 +127,7 @@ function DayCard({ sessions, todos, totals }: { sessions: FocusSessionDto[]; tod
         </p>
       </div>
 
-      <div className="mt-4 max-h-72 space-y-3 overflow-y-auto pr-1">
+      <div className="mt-4 max-h-72 space-y-3 overflow-y-auto pr-1 [scrollbar-width:none] lg:max-h-none lg:min-h-0 lg:flex-1 [&::-webkit-scrollbar]:hidden">
         {daySessions.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-500">No focus sessions on this day.</p>
         ) : (
@@ -212,12 +215,184 @@ function ProgressCard({ totals }: { totals: DayTotals }) {
   );
 }
 
+/** The selected day: day chips, goal bar and the session timeline. */
 export function FocusInsights({ sessions, todos }: { sessions: FocusSessionDto[]; todos: Todo[] }) {
   const totals = useMemo(() => dailyTotals(sessions), [sessions]);
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col [&>*]:flex-1">
       <DayCard sessions={sessions} todos={todos} totals={totals} />
-      <ProgressCard totals={totals} />
     </div>
+  );
+}
+
+// ---------- statistics from the server: today, completed sessions and the daily chart ----------
+const RANGES = [7, 30] as const;
+
+const chartTooltip = {
+  contentStyle: {
+    background: "#0f172a",
+    border: "1px solid rgba(255,255,255,0.1)",
+    borderRadius: 12,
+    color: "#e2e8f0",
+    fontSize: 12,
+  },
+  labelStyle: { color: "#94a3b8" },
+  cursor: { fill: "rgba(255,255,255,0.05)" },
+};
+
+function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-2xl bg-white/5 p-4">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-white">{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+export function FocusStatistics({ sessions }: { sessions: FocusSessionDto[] }) {
+  const [days, setDays] = useState<(typeof RANGES)[number]>(7);
+  const [showProgress, setShowProgress] = useState(false);
+  const { data, isLoading } = useFocusStats(days);
+  const totals = useMemo(() => dailyTotals(sessions), [sessions]);
+
+  const chartData = useMemo(
+    () =>
+      (data?.daily ?? []).map((d, i, all) => ({
+        label: format(parseISO(d.date), days === 7 ? "EEE" : "d MMM"),
+        Minutes: Math.round(d.seconds / 60),
+        isToday: i === all.length - 1,
+      })),
+    [data, days]
+  );
+
+  return (
+    <>
+    <FocusCard>
+      <FocusCardTitle
+        aside={
+          <div className="flex gap-1 rounded-full bg-black/30 p-1">
+            {RANGES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setDays(r)}
+                aria-pressed={days === r}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition",
+                  days === r ? "bg-white text-slate-900" : "text-slate-300 hover:bg-white/10"
+                )}
+              >
+                {r} days
+              </button>
+            ))}
+          </div>
+        }
+      >
+        Focus statistics
+      </FocusCardTitle>
+
+      {isLoading || !data ? (
+        <p className="py-10 text-center text-sm text-slate-500">Loading your statistics...</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile
+              label="Focused today"
+              value={formatDuration(data.today.seconds)}
+              hint={`${data.today.sessions} ${data.today.sessions === 1 ? "session" : "sessions"}`}
+            />
+            <StatTile
+              label="Completed sessions"
+              value={String(data.completedSessions)}
+              hint={`${data.stoppedSessions} stopped early`}
+            />
+            <StatTile label="Average session" value={formatDuration(data.averageSessionSec)} />
+            <StatTile label={`Total, last ${days} days`} value={formatDuration(data.totalSec)} />
+          </div>
+
+          <div className="mt-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium text-slate-300">Daily focus time</p>
+              <button
+                type="button"
+                onClick={() => setShowProgress(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand/50 px-3 py-1 text-xs font-medium text-brand transition hover:bg-brand/10"
+              >
+                <Flame className="h-3.5 w-3.5" />
+                View progress report
+              </button>
+            </div>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 12 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                  <YAxis allowDecimals={false} tick={{ fill: "#64748b", fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}m`} />
+                  <Tooltip {...chartTooltip} formatter={(value) => [`${value} min`, "Focus"]} />
+                  <Bar dataKey="Minutes" radius={[8, 8, 0, 0]}>
+                    {chartData.map((d) => (
+                      <Cell key={d.label + d.Minutes} fill={d.isToday ? "#7a5cff" : "#5b6cff"} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </>
+      )}
+    </FocusCard>
+
+    <FocusDialog open={showProgress} onClose={() => setShowProgress(false)} label="Progress report">
+      <ProgressCard totals={totals} />
+    </FocusDialog>
+    </>
+  );
+}
+
+// A dark pop-up. Closes on Escape, on a click outside, or with the X. Drawn in a portal so no parent can clip it.
+function FocusDialog({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: React.ReactNode }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const previous = document.body.style.overflow;
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    panelRef.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={onClose} />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        className="animate-pop-in relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[2rem] bg-slate-950 p-4 shadow-2xl outline-none ring-1 ring-white/10 [scrollbar-width:none] sm:p-5 [&::-webkit-scrollbar]:hidden"
+      >
+        <div className="mb-3 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-slate-200 transition hover:bg-white/20"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body
   );
 }

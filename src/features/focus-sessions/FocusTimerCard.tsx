@@ -31,6 +31,14 @@ const PHASES: Record<Phase, { label: string; action: string; from: string; to: s
   },
 };
 
+// Quick choices for the focus length. Anything else can be typed in the settings.
+const FOCUS_PRESETS = [
+  { label: "25 min", minutes: 25 },
+  { label: "30 min", minutes: 30 },
+  { label: "1 hour", minutes: 60 },
+  { label: "2 hours", minutes: 120 },
+] as const;
+
 function Clock({ progress, from, to }: { progress: number; from: string; to: string }) {
   const remaining = Math.min(1, Math.max(0, 1 - progress)); // fraction of the time still left
   const C = 150;
@@ -42,7 +50,7 @@ function Clock({ progress, from, to }: { progress: number; from: string; to: str
   const wedge = `M${C} ${C} L${C} ${C - R} A${R} ${R} 0 ${theta > 180 ? 1 : 0} 1 ${ex.toFixed(2)} ${ey.toFixed(2)} Z`;
 
   return (
-    <svg viewBox="0 0 300 300" className="mx-auto h-auto w-full max-w-[21rem]" aria-hidden>
+    <svg viewBox="0 0 300 300" className="mx-auto h-auto w-full max-w-84" aria-hidden>
       <defs>
         <linearGradient id="focus-wedge" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" style={{ stopColor: `var(${from})` }} />
@@ -89,7 +97,7 @@ function Clock({ progress, from, to }: { progress: number; from: string; to: str
 const numberInput =
   "mt-1 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-center text-sm font-semibold text-white outline-none focus:border-brand disabled:opacity-50";
 
-export function FocusTimerCard({ taskTitle }: { taskTitle: string | null }) {
+export function FocusTimerCard() {
   const { state, settings, updateSettings, switchPhase, start, pause, resume, reset, skipBreak } = useFocus();
   const [showSettings, setShowSettings] = useState(false);
 
@@ -97,6 +105,7 @@ export function FocusTimerCard({ taskTitle }: { taskTitle: string | null }) {
   const meta = PHASES[state.phase];
   const progress = state.totalMs > 0 ? 1 - state.remainingMs / state.totalMs : 0;
   const filledDots = state.phase === "long" ? settings.longEvery : state.cycle % settings.longEvery;
+  const isCustomLength = !FOCUS_PRESETS.some((p) => p.minutes === settings.focusMin);
 
   const primary =
     "inline-flex min-w-[12rem] items-center justify-center gap-2 rounded-xl px-8 py-3 text-base font-semibold transition hover:-translate-y-0.5 active:translate-y-0";
@@ -133,6 +142,38 @@ export function FocusTimerCard({ taskTitle }: { taskTitle: string | null }) {
         </button>
       </div>
 
+      {state.phase === "focus" && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Focus length">
+          {FOCUS_PRESETS.map((p) => {
+            const active = settings.focusMin === p.minutes;
+            return (
+              <button
+                key={p.minutes}
+                type="button"
+                disabled={!idle}
+                aria-pressed={active}
+                onClick={() => updateSettings({ ...settings, focusMin: p.minutes })}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed",
+                  active ? "bg-brand text-white shadow-md shadow-brand/30" : "bg-white/5 text-slate-300 enabled:hover:bg-white/10 disabled:opacity-50"
+                )}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+          {isCustomLength && (
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-medium text-white shadow-md shadow-brand/30"
+            >
+              {settings.focusMin} min
+            </button>
+          )}
+        </div>
+      )}
+
       {showSettings && (
         <div className="animate-pop-in mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-black/30 p-4 sm:grid-cols-4">
           {(
@@ -155,7 +196,9 @@ export function FocusTimerCard({ taskTitle }: { taskTitle: string | null }) {
               />
             </label>
           ))}
-          {!idle && <p className="col-span-full text-xs text-slate-500">Stop the timer to change these.</p>}
+          <p className="col-span-full text-xs text-slate-500">
+            {idle ? "Focus can be 1 to 240 minutes." : "Stop the timer to change these."}
+          </p>
         </div>
       )}
 
@@ -165,9 +208,6 @@ export function FocusTimerCard({ taskTitle }: { taskTitle: string | null }) {
 
       <div className="mt-2 text-center">
         <p className="text-5xl font-semibold tabular-nums text-slate-100 sm:text-6xl">{formatClock(state.remainingMs)}</p>
-        <p className="mx-auto mt-2 max-w-xs truncate text-sm text-slate-400">
-          {state.phase === "focus" ? (taskTitle ?? "Free focus. Pick a task below to track it.") : "Take a breather"}
-        </p>
       </div>
 
       <div

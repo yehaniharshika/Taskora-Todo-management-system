@@ -249,7 +249,7 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const updateSettings = useCallback(
     (next: FocusSettings) => {
       const cfg: FocusSettings = {
-        focusMin: clamp(next.focusMin, 1, 90),
+        focusMin: clamp(next.focusMin, 1, 240),
         shortMin: clamp(next.shortMin, 1, 30),
         longMin: clamp(next.longMin, 1, 60),
         longEvery: clamp(next.longEvery, 2, 8),

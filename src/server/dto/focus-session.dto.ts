@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Rules for focus sessions. The Pomodoro screen follows the same limits (it never saves under one minute). */
+/** Rules for focus sessions. The Pomodoro screen follows the same limits */
 export const FOCUS_LIMITS = {
   minSessionSec: 60, // shorter sessions are not worth tracking
   maxSessionSec: 4 * 60 * 60, // one session never goes past 4 hours
@@ -8,7 +8,17 @@ export const FOCUS_LIMITS = {
   clockSkewMs: 5 * 60 * 1000, // how far "in the future" a device clock may be
   defaultRangeDays: 30,
   maxRangeDays: 90,
+  defaultStatsDays: 7,
 } as const;
+
+const isValidTimeZone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const seconds = (label: string) =>
   z
@@ -27,7 +37,7 @@ export const createFocusSessionSchema = z
       .nullish()
       .transform((v) => v ?? null),
     durationSec: seconds("Focused time"), // seconds actually focused
-    plannedSec: seconds("Planned time"), // length of the timer that was set
+    plannedSec: seconds("Planned time"), 
     completed: z.boolean(), // true = the timer ran to zero, false = stopped early
     startedAt: z.coerce.date(),
     endedAt: z.coerce.date(),
@@ -67,7 +77,20 @@ export const focusOverviewQuerySchema = z.object({
 });
 export type FocusOverviewQuery = z.infer<typeof focusOverviewQuerySchema>;
 
-// Responses
+// Request: GET /api/focus-sessions/stats?days=7&tz=Asia/Colombo
+// tz decides where one "day" starts and ends, so the daily numbers match the user's own calendar.
+export const focusStatsQuerySchema = z.object({
+  days: z.coerce
+    .number()
+    .int("days must be a whole number")
+    .min(1, "days must be at least 1")
+    .max(FOCUS_LIMITS.maxRangeDays, `days cannot be more than ${FOCUS_LIMITS.maxRangeDays}`)
+    .default(FOCUS_LIMITS.defaultStatsDays),
+  tz: z.string().max(64).refine(isValidTimeZone, "Unknown time zone").default("UTC"),
+});
+export type FocusStatsQuery = z.infer<typeof focusStatsQuerySchema>;
+
+// Responses DTOs
 export interface FocusSessionResponse {
   id: string;
   todoId: string | null;
@@ -76,7 +99,6 @@ export interface FocusSessionResponse {
   startedAt: Date;
 }
 
-/** Total focused seconds for one todo, across all time. */
 export interface FocusTodoTotal {
   todoId: string;
   seconds: number;
@@ -85,4 +107,31 @@ export interface FocusTodoTotal {
 export interface FocusOverviewResponse {
   sessions: FocusSessionResponse[];
   totalsByTodo: FocusTodoTotal[];
+}
+
+export interface FocusDailyStat {
+  date: string; // YYYY-MM-DD in the user's time zone
+  seconds: number;
+  sessions: number;
+  completed: number;
+}
+
+export interface FocusTaskStat {
+  todoId: string | null;
+  title: string;
+  seconds: number;
+  sessions: number;
+}
+
+export interface FocusStatsResponse {
+  rangeDays: number;
+  timeZone: string;
+  totalSec: number;
+  sessionCount: number;
+  completedSessions: number;
+  stoppedSessions: number;
+  averageSessionSec: number;
+  today: { seconds: number; sessions: number };
+  daily: FocusDailyStat[]; // one entry per day, oldest first, empty days included
+  byTask: FocusTaskStat[]; // most focused first
 }

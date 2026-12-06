@@ -52,4 +52,13 @@ export const focusSessionRepository = {
       seconds: row._sum.durationSec ?? 0,
     }));
   },
+
+   /** Titles of the user's own todos, used to label the statistics. */
+  findTodoTitles(userId: string, todoIds: string[]) {
+    if (todoIds.length === 0) return Promise.resolve([] as { id: string; title: string }[]);
+    return prisma.todo.findMany({
+      where: { userId, id: { in: todoIds } },
+      select: { id: true, title: true },
+    });
+  },
 };
