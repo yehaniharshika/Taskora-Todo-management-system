@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 
 const WEEK = { weekStartsOn: 1 } as const;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const LEGEND = ["HIGH", "MEDIUM", "LOW"] as const;
 const key = (d: Date) => format(d, "yyyy-MM-dd");
 const cardClass = "!border !border-indigo-200 dark:!border-slate-700";
 
@@ -103,7 +102,7 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Month summary + colour legend */}
+      {/* Month summary */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2 text-xs font-medium">
           <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300">
@@ -117,14 +116,6 @@ export default function CalendarPage() {
               {summary.overdue} overdue
             </span>
           )}
-        </div>
-        <div className="flex items-center gap-4 text-xs text-slate-500">
-          {LEGEND.map((p) => (
-            <span key={p} className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PRIORITY_META[p].hex }} />
-              {PRIORITY_META[p].label}
-            </span>
-          ))}
         </div>
       </div>
 
