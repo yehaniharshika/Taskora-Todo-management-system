@@ -92,18 +92,15 @@ todos.
 
 ## Tech Stack
 
-  Layer              Technology
-  ------------------ ---------------------------------------------
-  Frontend           Next.js 14, React, TypeScript, Tailwind CSS
-  Backend            Node.js using Next.js Route Handlers
-  Database           PostgreSQL (hosted on Neon)
-  ORM                Prisma
-  Authentication     JWT Bearer Token Authentication
-  Password Hashing   bcrypt
-  Validation         Zod
-  AI Integration     Google Gemini API
-  Email Service      SMTP
-  Music Search       YouTube Data API v3
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 14 (React, App Router), TypeScript, Tailwind CSS |
+| Backend | Node.js using Next.js Route Handlers |
+| Database | PostgreSQL with Prisma ORM |
+| Authentication | JWT Bearer tokens, bcrypt password hashing |
+| Validation | Zod |
+| Email | SMTP (Nodemailer), used for password reset |
+| Optional integrations | Google Gemini API (AI assistant), YouTube Data API v3 (video search) |
 
 ## Architecture
 
