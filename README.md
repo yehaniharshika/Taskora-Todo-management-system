@@ -292,10 +292,6 @@ Documentation](https://yeha.docs.buildwithfern.com/todo-assesment/health)
 
 Protected endpoints require a valid JWT Bearer token.
 
-## Live Demo
-
-**Live Application:** `YOUR_DEPLOYED_APP_URL`
-
 ### Error Responses
 
 The application uses centralized error handling to return consistent
@@ -312,13 +308,17 @@ Example validation error:
 }
 ```
 
-  Status Code   Description
-  ------------- ------------------------------------------------
-  400           Bad request or validation error
-  401           Authentication required or invalid credentials
-  404           Resource not found
-  409           Resource conflict, such as duplicate email
-  500           Unexpected server error
+| Status | Meaning |
+|---|---|
+| 400 | Validation error or bad request |
+| 401 | Not authenticated or invalid credentials |
+| 404 | Resource not found |
+| 409 | Conflict, such as a duplicate email |
+| 500 | Unexpected server error |
+
+## Live Demo
+
+**Live Application:** `YOUR_DEPLOYED_APP_URL`
 
 ## Security
 
