@@ -1,12 +1,16 @@
 "use client";
 // One shared create/edit dialog for the whole app. Any page can call useTodoModal().openCreate / openEdit.
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button, Field, Modal, inputClass } from "@/components/ui/ui";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { Select } from "@/components/ui/Select";
+import { TimePicker } from "@/components/ui/TimePicker";
 import { useToast } from "@/components/ui/Toaster";
 import { ApiError } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 import { useCreateTodo, useUpdateTodo } from "./hooks";
 import { buildDueDate, dueInputs, type Priority, type Todo } from "./lib";
 
@@ -21,6 +25,14 @@ const schema = z
   .refine((v) => !v.time || v.date, { message: "Pick a date for this time", path: ["date"] });
 
 type FormValues = z.infer<typeof schema>;
+
+const PRIORITY_OPTIONS = [
+  { value: "LOW", label: "Low" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "HIGH", label: "High" },
+] as const;
+
+const fieldClass = cn(inputClass, "!border-indigo-200 !bg-indigo-50/50 dark:!border-slate-700 dark:!bg-slate-900");
 
 export interface FormDefaults {
   title?: string;
@@ -74,6 +86,7 @@ function TodoForm({ todo, defaults, onDone }: { todo?: Todo; defaults?: FormDefa
 
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -114,24 +127,24 @@ function TodoForm({ todo, defaults, onDone }: { todo?: Todo; defaults?: FormDefa
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
       <Field label="Title" error={errors.title?.message}>
-        <input className={inputClass} placeholder="What needs to be done?" autoFocus {...register("title")} />
+        <input className={fieldClass} placeholder="What needs to be done?" autoFocus {...register("title")} />
       </Field>
       <Field label="Description (optional)" error={errors.description?.message}>
-        <textarea className={inputClass} rows={3} placeholder="Add some details" {...register("description")} />
+        <textarea className={fieldClass} rows={3} placeholder="Add some details" {...register("description")} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Priority">
-          <select className={inputClass} {...register("priority")}>
-            <option value="LOW">Low</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="HIGH">High</option>
-          </select>
+          <Controller
+            name="priority"
+            control={control}
+            render={({ field }) => <Select label="Priority" value={field.value} options={PRIORITY_OPTIONS} onChange={field.onChange} />}
+          />
         </Field>
         <Field label="Due date" error={errors.date?.message}>
-          <input className={inputClass} type="date" {...register("date")} />
+          <Controller name="date" control={control} render={({ field }) => <DatePicker label="Due date" value={field.value} onChange={field.onChange} />} />
         </Field>
         <Field label="Time (optional)">
-          <input className={inputClass} type="time" {...register("time")} />
+          <Controller name="time" control={control} render={({ field }) => <TimePicker label="Time" value={field.value} onChange={field.onChange} />} />
         </Field>
       </div>
       <div className="flex justify-end gap-3 pt-2">
