@@ -32,6 +32,7 @@ model User {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @default(now()) @updatedAt
   todos         Todo[]
+  passwordResetTokens PasswordResetToken[]
   focusSessions FocusSession[]
 }
 
@@ -51,6 +52,18 @@ model Todo {
 
   @@index([userId, status])
   @@index([userId, dueDate])
+}
+
+// A one-time password reset link. Only the SHA-256 hash of the emailed token is stored.
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // One finished (or stopped early) focus session. Breaks are not stored.

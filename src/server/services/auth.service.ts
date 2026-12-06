@@ -1,9 +1,14 @@
 // Business logic for registration, login and current-user lookup.
-import { RegisterDTO, LoginDTO } from "../dto/auth.dto";
+import { RegisterDTO, LoginDTO, ForgotPasswordDTO, ResetPasswordDTO } from "../dto/auth.dto";
+import { passwordResetRepository } from "../repositories/passwordReset.repository";
 import { userRepository } from "../repositories/user.repository";
 import { AppError } from "../utils/AppError";
 import { signToken } from "../utils/jwt";
+import { sendPasswordResetEmail } from "../utils/mailer";
 import { comparePassword, hashPassword } from "../utils/password";
+import { generateResetToken, hashToken } from "../utils/token";
+
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 export const authService = {
     async register(dto: RegisterDTO) {
@@ -39,7 +44,28 @@ export const authService = {
     return user;
   },
 
-    
+  // Behaves the same whether or not the email exists, so it cannot be used to discover accounts.
+  async forgotPassword(dto: ForgotPasswordDTO) {
+    const user = await userRepository.findByEmail(dto.email);
+    if (!user) return { resetToken: undefined };
 
+    const { raw, hash } = generateResetToken();
+    await passwordResetRepository.deleteForUser(user.id); // only the newest link works
+    await passwordResetRepository.create({
+      userId: user.id,
+      tokenHash: hash,
+      expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+    });
+    await sendPasswordResetEmail(user.email, raw);
 
+    // The raw token is returned only outside production, so the flow can be tested in Postman without real email.
+    return { resetToken: process.env.NODE_ENV === "production" ? undefined : raw };
+  },
+
+  async resetPassword(dto: ResetPasswordDTO) {
+    const record = await passwordResetRepository.findValidByHash(hashToken(dto.token));
+    if (!record) throw AppError.badRequest("Reset link is invalid or has expired");
+
+    await passwordResetRepository.resetPassword(record.userId, await hashPassword(dto.password));
+  },
 }
