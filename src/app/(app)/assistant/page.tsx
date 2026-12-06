@@ -26,6 +26,32 @@ interface ChatMessage {
   content: string;
   actions?: AssistantAction[];
   isError?: boolean;
+  at: Date; // when the message was sent, shown under the bubble
+}
+
+const MAX_TITLE = 150;
+
+// Models sometimes loop and produce a huge, repeated title, or send the JSON as plain text. Clean that up here.
+function cleanResponse(data: AssistantResponse): AssistantResponse {
+  let { reply, actions } = data;
+  const text = typeof reply === "string" ? reply.trim() : "";
+  if (text.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(text) as Partial<AssistantResponse>;
+      if (typeof parsed.reply === "string") {
+        reply = parsed.reply;
+        actions = Array.isArray(parsed.actions) ? parsed.actions : actions;
+      }
+    } catch {
+      reply = "Sorry, I could not answer that properly. Please try again.";
+      actions = [];
+    }
+  }
+  const valid = (actions ?? []).filter((a) => a.type !== "create" || (a.title?.trim() && a.title.length <= MAX_TITLE));
+  if (valid.length < (actions ?? []).length) {
+    reply += "\n\nSome suggested tasks were invalid and were skipped. Try asking again.";
+  }
+  return { reply, actions: valid };
 }
 
 type Suggestion = { label: string; prompt?: string; fill?: string };
@@ -61,7 +87,7 @@ export default function AssistantPage() {
     const content = text.trim();
     if (!content || sending) return;
 
-    const userMessage: ChatMessage = { id: nextId.current++, role: "user", content };
+    const userMessage: ChatMessage = { id: nextId.current++, role: "user", content, at: new Date() };
     const history = [...messages, userMessage];
     setMessages(history);
     setInput("");
@@ -86,7 +112,11 @@ export default function AssistantPage() {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
       });
-      setMessages((m) => [...m, { id: nextId.current++, role: "assistant", content: data.reply, actions: data.actions }]);
+      const clean = cleanResponse(data);
+      setMessages((m) => [
+        ...m,
+        { id: nextId.current++, role: "assistant", content: clean.reply, actions: clean.actions, at: new Date() },
+      ]);
     } catch (e) {
       setMessages((m) => [
         ...m,
@@ -94,6 +124,7 @@ export default function AssistantPage() {
           id: nextId.current++,
           role: "assistant",
           isError: true,
+          at: new Date(),
           content: e instanceof Error ? e.message : "The assistant is not available right now.",
         },
       ]);
@@ -173,7 +204,7 @@ export default function AssistantPage() {
         </div>
       </header>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-5">
+      <div className="flex-1 space-y-4 overflow-y-auto p-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {messages.length === 0 && (
           <div className="flex flex-col items-center px-2 py-8 text-center">
             <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand">
@@ -216,6 +247,7 @@ export default function AssistantPage() {
                 >
                   {m.content}
                 </div>
+                <p className="px-1 text-[11px] text-slate-400">{format(m.at, "h:mm a")}</p>
 
                 {actions.length > 0 && (
                   <div className="space-y-2 text-left">

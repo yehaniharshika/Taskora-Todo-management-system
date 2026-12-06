@@ -159,7 +159,7 @@ function TodosContent() {
             <input
               className={cn(
                 inputClass,
-                "!border-indigo-200 !bg-indigo-50/50 pl-10 dark:!border-slate-700 dark:!bg-slate-900",
+                "border-indigo-200! !bg-indigo-50/50 pl-10 dark:!border-slate-700 dark:!bg-slate-900",
               )}
               placeholder="Search by title..."
               value={search}

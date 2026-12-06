@@ -33,10 +33,21 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((v) => v?.trim().slice(0, max) || null);
 
+// A looping model repeats the same words. Real titles are short and mostly made of different words.
+function looksRepetitive(title: string) {
+  const words = title.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length > 6 && new Set(words).size / words.length < 0.6;
+}
+
 export const assistantActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("create"),
-    title: clipped(200).pipe(z.string().min(1)),
+    // Too long or repeated titles are rejected, so the whole action is dropped (not shown to the user).
+    title: z
+      .string()
+      .transform((s) => s.trim())
+      .pipe(z.string().min(1).max(120))
+      .refine((t) => !looksRepetitive(t), "Title looks repeated"),
     description: optionalText(1000),
     priority: z.enum(PRIORITIES).nullish().catch(null),
     dueDate: z
