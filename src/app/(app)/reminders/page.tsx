@@ -138,7 +138,7 @@ export default function RemindersPage() {
       </div>
 
       {permission !== "unsupported" && permission !== "granted" && (
-        <Card className={cn(cardClass, "rm-slide flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-indigo-50 to-white p-5 dark:from-slate-800 dark:to-slate-900")}>
+        <Card className={cn(cardClass, "rm-slide flex flex-wrap items-center justify-between gap-4 bg-linear-to-r from-indigo-50 to-white p-5 dark:from-slate-800 dark:to-slate-900")}>
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
               <BellRing className="h-5 w-5" />

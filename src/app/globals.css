@@ -1,11 +1,14 @@
 @import "tailwindcss";
 
 /* `dark:` classes follow the .dark class set by the theme script in layout.tsx */
+
+/* Tailwind CSS v4 directive; stylelint may not recognize it. */
+/* stylelint-disable-next-line at-rule-no-unknown */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ---------- Colour palette ---------- */
 /* Tailwind CSS v4 theme directives are valid at-rules. */
-/* stylelint-disable at-rule-no-unknown */
+/* stylelint-disable-next-line at-rule-no-unknown */
 @theme {
   --color-brand: #5b6cff;       /* primary: login panel, buttons, links */
   --color-brand-dark: #4453e6;  /* hover */
@@ -19,6 +22,7 @@
 }
 
 /* Font: Fredoka (loaded in layout.tsx) */
+/* stylelint-disable-next-line at-rule-no-unknown */
 @theme inline {
   --font-sans: var(--font-fredoka), ui-sans-serif, system-ui, sans-serif;
 }

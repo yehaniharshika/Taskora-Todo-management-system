@@ -34,7 +34,7 @@ export default function FocusPage() {
           {/* Row 1: on large screens the right column (tasks + music) is exactly as tall as the timer card.
               Both columns use minmax(0, ...) so a long task title can never stretch the grid past the screen. */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-            <div className="min-w-0 [&>*]:h-full">
+            <div className="min-w-0 *:h-full">
               <FocusTimerCard />
             </div>
             <div className="relative min-w-0">
