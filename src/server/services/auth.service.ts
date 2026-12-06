@@ -1,5 +1,10 @@
 // Business logic for registration, login and current-user lookup.
-import { RegisterDTO, LoginDTO, ForgotPasswordDTO, ResetPasswordDTO } from "../dto/auth.dto";
+import {
+  RegisterDTO,
+  LoginDTO,
+  ForgotPasswordDTO,
+  ResetPasswordDTO,
+} from "../dto/auth.dto";
 import { passwordResetRepository } from "../repositories/passwordReset.repository";
 import { userRepository } from "../repositories/user.repository";
 import { AppError } from "../utils/AppError";
@@ -11,28 +16,33 @@ import { generateResetToken, hashToken } from "../utils/token";
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 export const authService = {
-    async register(dto: RegisterDTO) {
-        const existingUser = await userRepository.findByEmail(dto.email);
+  async register(dto: RegisterDTO) {
+    const existingUser = await userRepository.findByEmail(dto.email);
 
-        if (existingUser)  throw AppError.conflict("User with this email is registered");
+    if (existingUser)
+      throw AppError.conflict("User with this email is registered");
 
-        const passwordHash = await hashPassword(dto.password);
-        const user = await userRepository.create({ 
-            name: dto.name,
-            email: dto.email,
-            passwordHash
-        });
+    const passwordHash = await hashPassword(dto.password);
+    const user = await userRepository.create({
+      name: dto.name,
+      email: dto.email,
+      passwordHash,
+    });
 
-        return user;
-    },
+    return user;
+  },
 
-    async login(dto: LoginDTO) {
+  async login(dto: LoginDTO) {
     const user = await userRepository.findByEmail(dto.email);
     const valid = user
-      ? await comparePassword(dto.password, (user as typeof user & { passwordHash: string }).passwordHash)
+      ? await comparePassword(
+          dto.password,
+          (user as typeof user & { passwordHash: string }).passwordHash,
+        )
       : false;
     // same message for unknown email and wrong password
-    if (!user || !valid) throw AppError.unauthorized("Invalid email or password");
+    if (!user || !valid)
+      throw AppError.unauthorized("Invalid email or password");
 
     const token = await signToken(user);
     return { user: { id: user.id, name: user.name, email: user.email }, token };
@@ -56,16 +66,33 @@ export const authService = {
       tokenHash: hash,
       expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
     });
-    await sendPasswordResetEmail(user.email, raw);
+
+    try {
+      await sendPasswordResetEmail(user.email, raw);
+    } catch (error) {
+      // Never tell the caller: a different response would show that the account exists.
+      console.error(
+        "[mail] Could not send the password reset email:",
+        error instanceof Error ? error.message : error,
+      );
+    }
 
     // The raw token is returned only outside production, so the flow can be tested in Postman without real email.
-    return { resetToken: process.env.NODE_ENV === "production" ? undefined : raw };
+    return {
+      resetToken: process.env.NODE_ENV === "production" ? undefined : raw,
+    };
   },
 
   async resetPassword(dto: ResetPasswordDTO) {
-    const record = await passwordResetRepository.findValidByHash(hashToken(dto.token));
-    if (!record) throw AppError.badRequest("Reset link is invalid or has expired");
+    const record = await passwordResetRepository.findValidByHash(
+      hashToken(dto.token),
+    );
+    if (!record)
+      throw AppError.badRequest("Reset link is invalid or has expired");
 
-    await passwordResetRepository.resetPassword(record.userId, await hashPassword(dto.password));
+    await passwordResetRepository.resetPassword(
+      record.userId,
+      await hashPassword(dto.password),
+    );
   },
-}
+};
