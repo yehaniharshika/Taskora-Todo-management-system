@@ -55,9 +55,18 @@ export const authService = {
   },
 
   // Behaves the same whether or not the email exists, so it cannot be used to discover accounts.
+  // Behaves the same whether or not the email exists, so it cannot be used to discover accounts.
   async forgotPassword(dto: ForgotPasswordDTO) {
     const user = await userRepository.findByEmail(dto.email);
-    if (!user) return { resetToken: undefined };
+    if (!user) {
+      // Terminal only (never in the response): explains why no email was sent.
+      if (process.env.NODE_ENV !== "production") {
+        console.log(
+          `[mail] No account is registered with ${dto.email}, so no reset email was sent.`,
+        );
+      }
+      return { resetToken: undefined };
+    }
 
     const { raw, hash } = generateResetToken();
     await passwordResetRepository.deleteForUser(user.id); // only the newest link works
@@ -70,11 +79,7 @@ export const authService = {
     try {
       await sendPasswordResetEmail(user.email, raw);
     } catch (error) {
-      // Never tell the caller: a different response would show that the account exists.
-      console.error(
-        "[mail] Could not send the password reset email:",
-        error instanceof Error ? error.message : error,
-      );
+      console.error("[mail] Could not send the password reset email:", error);
     }
 
     // The raw token is returned only outside production, so the flow can be tested in Postman without real email.

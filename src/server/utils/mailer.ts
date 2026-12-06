@@ -47,16 +47,22 @@ export async function sendPasswordResetEmail(to: string, token: string) {
 
   const mail = getTransporter();
   if (!mail) {
-    console.log(`\n[mail] SMTP is not configured, so no email was sent. Password reset for ${to}`);
+    console.log(
+      `\n[mail] SMTP is not configured, so no email was sent. Password reset for ${to}`,
+    );
     console.log(`[mail] Reset link (valid for 1 hour): ${link}\n`);
     return;
   }
 
-  await mail.sendMail({
+  const info = await mail.sendMail({
     from: process.env.MAIL_FROM ?? process.env.SMTP_USER,
     to,
     subject: "Reset your Taskora password",
     text: `Reset your Taskora password using this link (valid for 1 hour):\n\n${link}\n\nIf you did not ask for this, you can ignore this email.`,
     html: resetEmailHtml(link),
   });
+
+  console.log(
+    `[mail] Reset email to ${to}: accepted=${JSON.stringify(info.accepted)} rejected=${JSON.stringify(info.rejected)} response="${info.response}"`,
+  );
 }
