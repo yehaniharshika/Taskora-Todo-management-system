@@ -25,28 +25,48 @@ enum Priority {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @default(now()) @updatedAt
-  todos        Todo[]
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @default(now()) @updatedAt
+  todos         Todo[]
+  focusSessions FocusSession[]
 }
 
 model Todo {
-  id          String     @id @default(cuid())
-  title       String
-  description String?
-  status      TodoStatus @default(PENDING)
-  priority    Priority   @default(MEDIUM)
-  dueDate     DateTime?
-  completedAt DateTime?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  userId      String
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String         @id @default(cuid())
+  title         String
+  description   String?
+  status        TodoStatus     @default(PENDING)
+  priority      Priority       @default(MEDIUM)
+  dueDate       DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  focusSessions FocusSession[]
 
   @@index([userId, status])
   @@index([userId, dueDate])
+}
+
+// One finished (or stopped early) focus session. Breaks are not stored.
+model FocusSession {
+  id          String   @id @default(cuid())
+  userId      String
+  todoId      String? 
+  durationSec Int // seconds actually focused
+  plannedSec  Int // length of the timer that was set
+  completed   Boolean 
+  startedAt   DateTime
+  endedAt     DateTime
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  todo        Todo?    @relation(fields: [todoId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([todoId])
 }
