@@ -14,9 +14,13 @@ import {
   Search,
   Settings,
   Sparkles,
+  Timer,
   X,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { FocusMiniBar } from "@/features/focus-sessions/FocusMiniBar";
+import { FocusProvider, useFocus } from "@/features/focus-sessions/FocusProvider";
+import { formatClock } from "@/features/focus-sessions/format";
 import { Avatar } from "@/features/profile/Avatar";
 import { useAvatar } from "@/features/profile/useAvatar";
 import { useProfile } from "@/features/profile/useProfile";
@@ -34,6 +38,7 @@ const NAV = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/schedule", label: "Schedule", icon: CalendarClock },
+  { href: "/focus-sessions", label: "Focus Mode", icon: Timer },
   { href: "/assistant", label: "AI Assistant", icon: Sparkles },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -41,7 +46,9 @@ const NAV = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TodoModalProvider>
-      <Frame>{children}</Frame>
+      <FocusProvider>
+        <Frame>{children}</Frame>
+      </FocusProvider>
     </TodoModalProvider>
   );
 }
@@ -80,6 +87,8 @@ function Frame({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      {/* Floating timer on every page except /focus while a session is running */}
+      <FocusMiniBar />
     </div>
   );
 }
@@ -97,6 +106,7 @@ function Sidebar({
   const { user, logout } = useAuth();
   const { avatar } = useAvatar(user?.id);
   const { displayName } = useProfile(user?.id, user?.name ?? "");
+  const { state: timer } = useFocus();
 
   return (
     <aside
@@ -130,21 +140,32 @@ function Sidebar({
               key={href}
               href={href}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                "flex items-center gap-3 rounded-xl px-3 py-3.5 text-sm font-medium transition",
                 active
-                  ? "bg-indigo-500/15 text-white"
+                  ? "bg-brand/20 text-white"
                   : "hover:bg-slate-800 hover:text-white",
               )}
             >
-              <Icon className={cn("h-5 w-5", active && "text-indigo-400")} />
+              <Icon className={cn("h-5 w-5", active && "text-sky")} />
               {label}
               {href === "/reminders" && attention > 0 && (
                 <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-semibold text-white">
                   {attention}
                 </span>
               )}
+              {href === "/focus-sessions" && timer.status !== "idle" && (
+                <span className="ml-auto flex items-center gap-1.5 rounded-full bg-mint/15 px-2 py-0.5 text-xs font-semibold tabular-nums text-mint">
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full bg-mint",
+                      timer.status === "running" && "animate-pulse",
+                    )}
+                  />
+                  {formatClock(timer.remainingMs)}
+                </span>
+              )}
               {href === "/assistant" && (
-                <span className="ml-auto rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
+                <span className="ml-auto rounded-full bg-brand/25 px-2 py-0.5 text-[10px] font-bold text-sky">
                   AI
                 </span>
               )}
@@ -220,7 +241,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search your todos..."
-          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-16 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900"
+          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-16 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-brand/10 dark:border-slate-700 dark:bg-slate-900"
         />
         <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-400 sm:block dark:border-slate-700">
           Ctrl K
