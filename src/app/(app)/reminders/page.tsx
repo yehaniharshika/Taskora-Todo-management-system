@@ -1,13 +1,28 @@
 "use client";
 // Reminders: overdue, today and coming-up todos with quick "done" and "snooze" actions.
+// The sections slide in one after another, like notifications arriving.
 import { useEffect, useState } from "react";
 import { addDays, isToday, parseISO, startOfDay } from "date-fns";
-import { AlarmClockOff, Bell, BellRing, Check, Clock3 } from "lucide-react";
+import { AlarmClockOff, AlertCircle, Bell, BellRing, CalendarClock, Check, Clock3 } from "lucide-react";
 import { useTodos, useUpdateTodo } from "@/features/todos/hooks";
 import { hasTime, isOverdue, sortByDue, type Todo } from "@/features/todos/lib";
 import { TodoRow } from "@/features/todos/TodoRow";
 import { useToast } from "@/components/ui/Toaster";
 import { Button, Card, EmptyState, Spinner } from "@/components/ui/ui";
+import { cn } from "@/lib/utils";
+
+// Animations live here so no Tailwind config change is needed. They are switched off for people who prefer reduced motion.
+const ANIMATIONS = `
+@keyframes reminder-slide-in { from { opacity: 0; transform: translateX(36px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes reminder-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes reminder-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-14deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
+.rm-slide { animation: reminder-slide-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.rm-fade { animation: reminder-fade-up 0.45s ease-out both; }
+.rm-ring { transform-origin: 50% 10%; animation: reminder-ring 1s ease-in-out 0.4s 1 both; }
+@media (prefers-reduced-motion: reduce) { .rm-slide, .rm-fade, .rm-ring { animation: none; } }
+`;
+
+const cardClass = "relative overflow-hidden !border !border-indigo-200 dark:!border-slate-700";
 
 export default function RemindersPage() {
   const toast = useToast();
@@ -19,16 +34,16 @@ export default function RemindersPage() {
     setPermission("Notification" in window ? Notification.permission : "unsupported");
   }, []);
 
-  const pending = sortByDue(todos.filter((t) => t.status === "PENDING" && t.dueDate));
-  const overdue = pending.filter((t) => isOverdue(t));
-  const today = pending.filter((t) => !isOverdue(t) && isToday(parseISO(t.dueDate!)));
-  const comingUp = pending.filter((t) => {
+  const pending = sortByDue(todos.filter((t: Todo) => t.status === "PENDING" && t.dueDate));
+  const overdue = pending.filter((t: Todo) => isOverdue(t));
+  const today = pending.filter((t: Todo) => !isOverdue(t) && isToday(parseISO(t.dueDate!)));
+  const comingUp = pending.filter((t: Todo) => {
     const due = parseISO(t.dueDate!);
     return !isOverdue(t) && !isToday(due) && due <= addDays(new Date(), 3);
   });
 
   function complete(todo: Todo) {
-    update.mutate({ id: todo.id, status: "COMPLETED" }, { onSuccess: () => toast.success("Marked as completed"), onError: (e) => toast.error(e.message) });
+    update.mutate({ id: todo.id, status: "COMPLETED" }, { onSuccess: () => toast.success("Marked as completed"), onError: (e: Error) => toast.error(e.message) });
   }
 
   // Moves the due date to "today + days", keeping the time of day when the todo has one.
@@ -38,7 +53,7 @@ export default function RemindersPage() {
     if (hasTime(due)) target.setHours(due.getHours(), due.getMinutes());
     update.mutate(
       { id: todo.id, dueDate: target.toISOString() },
-      { onSuccess: () => toast.success(days === 1 ? "Snoozed until tomorrow" : `Snoozed for ${days} days`), onError: (e) => toast.error(e.message) }
+      { onSuccess: () => toast.success(days === 1 ? "Snoozed until tomorrow" : `Snoozed for ${days} days`), onError: (e: Error) => toast.error(e.message) }
     );
   }
 
@@ -65,22 +80,67 @@ export default function RemindersPage() {
   );
 
   const sections = [
-    { title: "Overdue", items: overdue, accent: "text-red-600" },
-    { title: "Due today", items: today, accent: "text-amber-600" },
-    { title: "Coming up (next 3 days)", items: comingUp, accent: "text-indigo-600" },
-  ];
+    {
+      title: "Overdue",
+      items: overdue,
+      icon: AlertCircle,
+      bar: "bg-red-500",
+      head: "bg-red-50/70 dark:bg-red-500/10",
+      text: "text-red-600 dark:text-red-400",
+      badge: "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300",
+    },
+    {
+      title: "Due today",
+      items: today,
+      icon: Clock3,
+      bar: "bg-amber-500",
+      head: "bg-amber-50/70 dark:bg-amber-500/10",
+      text: "text-amber-600 dark:text-amber-400",
+      badge: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
+    },
+    {
+      title: "Coming up (next 3 days)",
+      items: comingUp,
+      icon: CalendarClock,
+      bar: "bg-indigo-500",
+      head: "bg-indigo-50/70 dark:bg-indigo-500/10",
+      text: "text-indigo-600 dark:text-indigo-300",
+      badge: "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300",
+    },
+  ].filter((s) => s.items.length > 0);
+
+  const total = overdue.length + today.length + comingUp.length;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Reminders</h1>
-        <p className="text-sm text-slate-500">Stay on top of what is due. Snooze it or tick it off.</p>
+      <style>{ANIMATIONS}</style>
+
+      <div className="rm-fade flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Reminders</h1>
+            <p className="text-sm text-slate-500">Stay on top of what is due. Snooze it or tick it off.</p>
+          </div>
+        </div>
+        {!isLoading && total > 0 && (
+          <div className="flex flex-wrap gap-2 text-xs font-medium">
+            {overdue.length > 0 && (
+              <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{overdue.length} overdue</span>
+            )}
+            {today.length > 0 && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{today.length} due today</span>
+            )}
+            {comingUp.length > 0 && (
+              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300">{comingUp.length} coming up</span>
+            )}
+          </div>
+        )}
       </div>
 
       {permission !== "unsupported" && permission !== "granted" && (
-        <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+        <Card className={cn(cardClass, "rm-slide flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-indigo-50 to-white p-5 dark:from-slate-800 dark:to-slate-900")}>
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
               <BellRing className="h-5 w-5" />
             </span>
             <div>
@@ -100,8 +160,8 @@ export default function RemindersPage() {
         <div className="flex justify-center py-24">
           <Spinner className="h-8 w-8" />
         </div>
-      ) : overdue.length + today.length + comingUp.length === 0 ? (
-        <Card>
+      ) : total === 0 ? (
+        <Card className={cn(cardClass, "rm-slide")}>
           <EmptyState
             icon={<Bell className="h-7 w-7" />}
             title="No reminders right now"
@@ -109,22 +169,29 @@ export default function RemindersPage() {
           />
         </Card>
       ) : (
-        sections
-          .filter((s) => s.items.length > 0)
-          .map((s) => (
-            <Card key={s.title} className="overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
-                <Clock3 className={`h-4 w-4 ${s.accent}`} />
-                <h2 className={`font-semibold ${s.accent}`}>{s.title}</h2>
-                <span className="ml-1 text-sm text-slate-500">{s.items.length}</span>
+        sections.map((s, index) => {
+          const Icon = s.icon;
+          const delay = 150 + index * 160;
+          return (
+            <div key={s.title} className="rm-slide" style={{ animationDelay: `${delay}ms` }}>
+            <Card className={cardClass}>
+              <span className={cn("absolute inset-y-0 left-0 w-1", s.bar)} />
+              <div className={cn("flex items-center gap-2 border-b border-indigo-100 py-3.5 pl-6 pr-5 dark:border-slate-800", s.head)}>
+                <Icon className={cn("h-4 w-4", s.text)} />
+                <h2 className={cn("font-semibold", s.text)}>{s.title}</h2>
+                <span className={cn("ml-1 rounded-full px-2 py-0.5 text-xs font-semibold", s.badge)}>{s.items.length}</span>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {s.items.map((todo) => (
-                  <TodoRow key={todo.id} todo={todo} actions={actions(todo)} onToggle={complete} />
+              <div className="divide-y divide-indigo-100 pl-1 dark:divide-slate-800">
+                {s.items.map((todo: Todo, row: number) => (
+                  <div key={todo.id} className="rm-fade" style={{ animationDelay: `${delay + 200 + Math.min(row, 6) * 70}ms` }}>
+                    <TodoRow todo={todo} actions={actions(todo)} onToggle={complete} />
+                  </div>
                 ))}
               </div>
             </Card>
-          ))
+            </div>
+          );
+        })
       )}
     </div>
   );

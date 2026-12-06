@@ -39,6 +39,8 @@ const tooltipStyle = {
   fontSize: 12,
 };
 const axisTick = { fill: "#94a3b8", fontSize: 12 };
+// Smaller text for the chart legends (Completed / Pending / Overdue, Created / Completed).
+const legendStyle = { fontSize: 12 };
 
 function greeting() {
   const h = new Date().getHours();
@@ -194,7 +196,7 @@ export default function DashboardPage() {
                       ))}
                     </Pie>
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Legend />
+                    <Legend wrapperStyle={legendStyle} iconSize={10} />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-8">
@@ -242,7 +244,7 @@ export default function DashboardPage() {
                     <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
                     <YAxis allowDecimals={false} tick={axisTick} axisLine={false} tickLine={false} />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Legend />
+                    <Legend wrapperStyle={legendStyle} iconSize={10} />
                     <Area type="monotone" dataKey="Created" stroke={COLORS.created} strokeWidth={2.5} fill="url(#gCreated)" />
                     <Area type="monotone" dataKey="Completed" stroke={COLORS.completed} strokeWidth={2.5} fill="url(#gCompleted)" />
                   </AreaChart>

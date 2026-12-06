@@ -1,11 +1,12 @@
 "use client";
-import { useState } from "react";
+// Login, sign up, forgot password and reset password: one form component, four modes.
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Link2, Loader2, MailCheck } from "lucide-react";
 import { Field } from "@/components/ui/ui";
 import { Logo } from "@/components/ui/logo";
 import { useToast } from "@/components/ui/Toaster";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 import { LoginIllustration, RegisterIllustration } from "./AuthIllustrations";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "forgot" | "reset";
 interface FormValues {
   name: string;
   email: string;
@@ -22,29 +23,40 @@ interface FormValues {
   confirmPassword: string;
 }
 
+const emailSchema = z.string().email();
+
 const buildSchema = (mode: Mode) =>
   z
     .object({
       name: z.string().trim(),
-      email: z.string().trim().email("Enter a valid email address"),
-      password: z.string().min(1, "Password is required"),
+      email: z.string().trim(),
+      password: z.string(),
       confirmPassword: z.string(),
     })
     .superRefine((v, ctx) => {
-      if (mode !== "register") return;
       const add = (path: string, message: string) =>
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
-      if (v.name.length < 2) add("name", "Name must be at least 2 characters");
-      if (v.password.length < 8)
-        add("password", "Password must be at least 8 characters");
-      else if (!/[A-Za-z]/.test(v.password))
-        add("password", "Password must contain a letter");
-      else if (!/[0-9]/.test(v.password))
-        add("password", "Password must contain a number");
 
-      if (!v.confirmPassword) add("confirmPassword", "Please confirm your password");
-      else if (v.confirmPassword !== v.password)
-        add("confirmPassword", "Passwords do not match");
+      if (mode !== "reset" && !emailSchema.safeParse(v.email).success)
+        add("email", "Enter a valid email address");
+
+      if (mode === "login" && !v.password) add("password", "Password is required");
+
+      if (mode === "register" && v.name.length < 2)
+        add("name", "Name must be at least 2 characters");
+
+      if (mode === "register" || mode === "reset") {
+        if (v.password.length < 8)
+          add("password", "Password must be at least 8 characters");
+        else if (!/[A-Za-z]/.test(v.password))
+          add("password", "Password must contain a letter");
+        else if (!/[0-9]/.test(v.password))
+          add("password", "Password must contain a number");
+
+        if (!v.confirmPassword) add("confirmPassword", "Please confirm your password");
+        else if (v.confirmPassword !== v.password)
+          add("confirmPassword", "Passwords do not match");
+      }
     });
 
 function strength(password: string) {
@@ -56,14 +68,31 @@ function strength(password: string) {
   return score;
 }
 
+// Calls for the forgot / reset password flow. Change the URLs if your auth routes are named differently.
+//   POST /api/auth/forgot-password  { email }            -> 200 (always, so nobody can probe which emails exist)
+//   POST /api/auth/reset-password   { token, password }  -> 200, or 400 { message } for a bad / expired token
+async function postJson(url: string, body: unknown) {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Could not reach the server. Please try again.");
+  }
+  if (response.ok) return;
+  const data = await response.json().catch(() => null);
+  throw new Error(data?.message ?? data?.error ?? "Something went wrong. Please try again.");
+}
+
 // Soft, filled inputs. The focus colour follows the page: brand (login) or plum (sign up).
 const fieldBase =
-  "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition " +
+  "w-full rounded-xl border border-slate-200 bg-slate-50 text-slate-900 outline-none transition " +
   "placeholder:text-slate-400 focus:bg-white focus:ring-4 " +
   "aria-invalid:border-red-400 aria-invalid:focus:border-red-400 aria-invalid:focus:ring-red-400/15 " +
   "dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-800";
-const fieldLogin = `${fieldBase} focus:border-brand focus:ring-brand/15`;
-const fieldRegister = `${fieldBase} focus:border-plum focus:ring-plum/15`;
 
 const eyeButton =
   "absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-600 dark:hover:text-slate-200";
@@ -83,6 +112,20 @@ const copy = {
     sub: "Start organising your tasks in a minute.",
     button: "Create account",
   },
+  forgot: {
+    title: "Forgot your password?",
+    text: "No worries. It happens to everyone. We will help you set a new one in a minute.",
+    heading: "Reset your password",
+    sub: "Enter your email and we will send you a reset link.",
+    button: "Send reset link",
+  },
+  reset: {
+    title: "A fresh start for your account",
+    text: "Pick a new password and you will be back to your tasks in no time.",
+    heading: "Set a new password",
+    sub: "Choose a strong password you have not used before.",
+    button: "Update password",
+  },
 } as const;
 
 export function AuthForm({ mode }: { mode: Mode }) {
@@ -90,11 +133,23 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const toast = useToast();
   const { login, register: registerUser } = useAuth();
   const isRegister = mode === "register";
+  const isForgot = mode === "forgot";
+  const isReset = mode === "reset";
+  const askPassword = mode !== "forgot";
+  const askConfirm = isRegister || isReset;
   const t = copy[mode];
-  const fieldClass = isRegister ? fieldRegister : fieldLogin;
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [formError, setFormError] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null); // forgot: email the link was sent to
+  const [resetDone, setResetDone] = useState(false); // reset: password changed
+  // reset: the ?token=... from the email link. undefined = not read yet, null = missing.
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (isReset) setToken(new URLSearchParams(window.location.search).get("token"));
+  }, [isReset]);
 
   const {
     register,
@@ -109,9 +164,36 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   const score = strength(watch("password") ?? "");
 
+  // The sign up form is the longest, so it uses smaller inputs and tighter spacing to fit without scrolling.
+  const fieldClass = cn(
+    fieldBase,
+    isRegister ? "px-3.5 py-2.5 text-sm" : "px-4 py-3",
+    isRegister ? "focus:border-plum focus:ring-plum/15" : "focus:border-brand focus:ring-brand/15",
+  );
+  const buttonClass = cn(
+    "flex w-full items-center justify-center gap-2 rounded-xl font-semibold text-white shadow-lg transition",
+    isRegister ? "py-2.5 text-sm" : "py-3 text-base",
+    "hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0",
+    "focus-visible:outline-2 focus-visible:outline-offset-2",
+    isRegister
+      ? "bg-plum shadow-plum/30 outline-plum hover:bg-plum-dark"
+      : "bg-brand shadow-brand/30 outline-brand hover:bg-brand-dark",
+  );
+
   async function onSubmit(values: FormValues) {
     setFormError("");
     try {
+      if (isForgot) {
+        await postJson("/api/auth/forgot-password", { email: values.email.trim() });
+        setSentTo(values.email.trim());
+        return;
+      }
+      if (isReset) {
+        await postJson("/api/auth/reset-password", { token, password: values.password });
+        toast.success("Password updated. You can log in now.");
+        setResetDone(true);
+        return;
+      }
       if (isRegister) {
         // confirmPassword is only checked in the browser; the API never receives it.
         await registerUser(
@@ -132,11 +214,34 @@ export function AuthForm({ mode }: { mode: Mode }) {
             setError(field, { message: messages[0] });
         });
         setFormError(error.message);
+      } else if ((isForgot || isReset) && error instanceof Error) {
+        setFormError(error.message);
       } else {
         setFormError("Could not reach the server. Please try again.");
       }
     }
   }
+
+  // What the right-hand side shows: the form, or one of the result screens.
+  const view =
+    isForgot && sentTo
+      ? "sent"
+      : isReset && resetDone
+        ? "done"
+        : isReset && token === null
+          ? "invalid"
+          : isReset && token === undefined
+            ? "loading"
+            : "form";
+
+  const backToLogin = (
+    <p className="mt-4 text-center text-sm">
+      <Link href="/login" className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline">
+        <ArrowLeft className="h-4 w-4" />
+        Back to login
+      </Link>
+    </p>
+  );
 
   return (
     // h-dvh + overflow-y-auto: the page itself never scrolls on desktop; only very small screens scroll.
@@ -183,173 +288,289 @@ export function AuthForm({ mode }: { mode: Mode }) {
         {/* Form */}
         <section className="relative flex overflow-y-auto px-4 py-4 sm:px-10">
           <div className="m-auto w-full max-w-sm">
-            <div className="mb-2 flex justify-center">
-              <Logo size={isRegister ? 56 : 64} />
+            <div className={cn("flex justify-center", isRegister ? "mb-1" : "mb-2")}>
+              <Logo size={isRegister ? 44 : 64} />
             </div>
 
-            <h2 className="text-center text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              {t.heading}
-            </h2>
-            <p className="mt-1 text-center text-sm text-slate-500">{t.sub}</p>
-
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              noValidate
-              className="mt-4 space-y-3"
-            >
-              {formError && (
-                <p
-                  role="alert"
-                  className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"
-                >
-                  {formError}
-                </p>
-              )}
-
-              {isRegister && (
-                <Field label="Full name" error={errors.name?.message}>
-                  <input
-                    className={fieldClass}
-                    autoComplete="name"
-                    placeholder="Enter your name"
-                    aria-invalid={!!errors.name}
-                    {...register("name")}
-                  />
-                </Field>
-              )}
-
-              <Field label="Email" error={errors.email?.message}>
-                <input
-                  className={fieldClass}
-                  type="email"
-                  autoComplete="email"
-                  placeholder="Enter your email"
-                  aria-invalid={!!errors.email}
-                  {...register("email")}
-                />
-              </Field>
-
-              <Field
-                label="Password"
-                error={errors.password?.message}
-                hint={
-                  isRegister
-                    ? "At least 8 characters, with a letter and a number."
-                    : undefined
+            {view === "sent" && (
+              <Notice
+                icon={<MailCheck className="h-8 w-8" />}
+                tone="bg-brand/10 text-brand"
+                title="Check your email"
+                text={
+                  <>
+                    If an account exists for{" "}
+                    <span className="font-medium text-slate-700 dark:text-slate-200">{sentTo}</span>, we have sent a
+                    link to reset your password. It may take a minute to arrive.
+                  </>
                 }
               >
-                <div className="relative">
-                  <input
-                    className={cn(fieldClass, "pr-12")}
-                    type={showPassword ? "text" : "password"}
-                    autoComplete={
-                      isRegister ? "new-password" : "current-password"
-                    }
-                    placeholder="Create your password"
-                    aria-invalid={!!errors.password}
-                    {...register("password")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    className={eyeButton}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5" />
-                    ) : (
-                      <Eye className="h-5 w-5" />
-                    )}
-                  </button>
-                </div>
-              </Field>
+                <button
+                  type="button"
+                  onClick={() => setSentTo(null)}
+                  className="mt-5 text-sm font-medium text-slate-500 hover:text-brand hover:underline"
+                >
+                  Use a different email
+                </button>
+                {backToLogin}
+              </Notice>
+            )}
 
-              {isRegister && (
-                <>
-                  <div className="flex gap-1.5" aria-hidden>
-                    {[1, 2, 3, 4].map((i) => (
-                      <span
-                        key={i}
-                        className={cn(
-                          "h-1.5 flex-1 rounded-full transition-colors",
-                          score >= i
-                            ? ["bg-coral", "bg-sun", "bg-lime-400", "bg-mint"][
-                                score - 1
-                              ]
-                            : "bg-slate-200 dark:bg-slate-700",
-                        )}
-                      />
-                    ))}
-                  </div>
+            {view === "done" && (
+              <Notice
+                icon={<CheckCircle2 className="h-8 w-8" />}
+                tone="bg-mint/15 text-mint"
+                title="Password updated"
+                text="Your password has been changed. Log in with your new password."
+              >
+                <Link href="/login" className={cn(buttonClass, "mt-5")}>
+                  Go to login
+                </Link>
+              </Notice>
+            )}
 
-                  <Field
-                    label="Confirm password"
-                    error={errors.confirmPassword?.message}
-                  >
-                    <div className="relative">
+            {view === "invalid" && (
+              <Notice
+                icon={<Link2 className="h-8 w-8" />}
+                tone="bg-red-50 text-red-500 dark:bg-red-500/10"
+                title="Link not valid"
+                text="This reset link is missing or incomplete. Request a new one and try again."
+              >
+                <Link href="/forgot-password" className={cn(buttonClass, "mt-5")}>
+                  Request a new link
+                </Link>
+              </Notice>
+            )}
+
+            {view === "form" && (
+              <>
+                <h2
+                  className={cn(
+                    "text-center font-semibold tracking-tight text-slate-900 dark:text-white",
+                    isRegister ? "text-xl" : "text-2xl",
+                  )}
+                >
+                  {t.heading}
+                </h2>
+                <p className="mt-1 text-center text-sm text-slate-500">{t.sub}</p>
+
+                <form
+                  onSubmit={handleSubmit(onSubmit)}
+                  noValidate
+                  className={cn(isRegister ? "mt-3 space-y-2.5" : "mt-4 space-y-3")}
+                >
+                  {formError && (
+                    <p
+                      role="alert"
+                      className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"
+                    >
+                      {formError}
+                      {isReset && (
+                        <>
+                          {" "}
+                          <Link href="/forgot-password" className="font-semibold underline">
+                            Request a new link
+                          </Link>
+                        </>
+                      )}
+                    </p>
+                  )}
+
+                  {isRegister && (
+                    <Field label="Full name" error={errors.name?.message}>
                       <input
-                        className={cn(fieldClass, "pr-12")}
-                        type={showConfirm ? "text" : "password"}
-                        autoComplete="new-password"
-                        placeholder="Re-enter your password"
-                        aria-invalid={!!errors.confirmPassword}
-                        {...register("confirmPassword")}
+                        className={fieldClass}
+                        autoComplete="name"
+                        placeholder="Enter your name"
+                        aria-invalid={!!errors.name}
+                        {...register("name")}
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirm((v) => !v)}
-                        aria-label={
-                          showConfirm
-                            ? "Hide confirm password"
-                            : "Show confirm password"
-                        }
-                        className={eyeButton}
+                    </Field>
+                  )}
+
+                  {!isReset && (
+                    <Field label="Email" error={errors.email?.message}>
+                      <input
+                        className={fieldClass}
+                        type="email"
+                        autoComplete="email"
+                        placeholder="Enter your email"
+                        autoFocus={isForgot}
+                        aria-invalid={!!errors.email}
+                        {...register("email")}
+                      />
+                    </Field>
+                  )}
+
+                  {askPassword && (
+                    <Field
+                      label={isReset ? "New password" : "Password"}
+                      error={errors.password?.message}
+                      hint={
+                        isRegister || isReset
+                          ? "At least 8 characters, with a letter and a number."
+                          : undefined
+                      }
+                    >
+                      <div className="relative">
+                        <input
+                          className={cn(fieldClass, "pr-12")}
+                          type={showPassword ? "text" : "password"}
+                          autoComplete={
+                            isRegister || isReset ? "new-password" : "current-password"
+                          }
+                          placeholder={
+                            isRegister
+                              ? "Create your password"
+                              : isReset
+                                ? "Create your new password"
+                                : "Enter your password"
+                          }
+                          autoFocus={isReset}
+                          aria-invalid={!!errors.password}
+                          {...register("password")}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          className={eyeButton}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-5 w-5" />
+                          ) : (
+                            <Eye className="h-5 w-5" />
+                          )}
+                        </button>
+                      </div>
+                    </Field>
+                  )}
+
+                  {mode === "login" && (
+                    <div className="-mt-1 text-right">
+                      <Link
+                        href="/forgot-password"
+                        className="text-sm font-medium text-brand hover:underline"
                       >
-                        {showConfirm ? (
-                          <EyeOff className="h-5 w-5" />
-                        ) : (
-                          <Eye className="h-5 w-5" />
-                        )}
-                      </button>
+                        Forgot password?
+                      </Link>
                     </div>
-                  </Field>
-                </>
-              )}
+                  )}
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className={cn(
-                  "flex w-full items-center justify-center gap-2 rounded-xl py-3 text-base font-semibold text-white shadow-lg transition",
-                  "hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2",
-                  isRegister
-                    ? "bg-plum shadow-plum/30 outline-plum hover:bg-plum-dark"
-                    : "bg-brand shadow-brand/30 outline-brand hover:bg-brand-dark",
-                )}
-              >
-                {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />}
-                {t.button}
-              </button>
-            </form>
+                  {askConfirm && (
+                    <>
+                      <div className="flex gap-1.5" aria-hidden>
+                        {[1, 2, 3, 4].map((i) => (
+                          <span
+                            key={i}
+                            className={cn(
+                              "h-1.5 flex-1 rounded-full transition-colors",
+                              score >= i
+                                ? ["bg-coral", "bg-sun", "bg-lime-400", "bg-mint"][
+                                    score - 1
+                                  ]
+                                : "bg-slate-200 dark:bg-slate-700",
+                            )}
+                          />
+                        ))}
+                      </div>
 
-            <p className="mt-4 text-center text-sm text-slate-500">
-              {isRegister ? "Already have an account? " : "New to Taskora? "}
-              <Link
-                href={isRegister ? "/login" : "/register"}
-                className={cn(
-                  "font-semibold hover:underline",
-                  isRegister ? "text-plum" : "text-brand",
+                      <Field
+                        label={isReset ? "Confirm new password" : "Confirm password"}
+                        error={errors.confirmPassword?.message}
+                      >
+                        <div className="relative">
+                          <input
+                            className={cn(fieldClass, "pr-12")}
+                            type={showConfirm ? "text" : "password"}
+                            autoComplete="new-password"
+                            placeholder="Re-enter your password"
+                            aria-invalid={!!errors.confirmPassword}
+                            {...register("confirmPassword")}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowConfirm((v) => !v)}
+                            aria-label={
+                              showConfirm
+                                ? "Hide confirm password"
+                                : "Show confirm password"
+                            }
+                            className={eyeButton}
+                          >
+                            {showConfirm ? (
+                              <EyeOff className="h-5 w-5" />
+                            ) : (
+                              <Eye className="h-5 w-5" />
+                            )}
+                          </button>
+                        </div>
+                      </Field>
+                    </>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className={cn(buttonClass, isRegister && "mt-1")}
+                  >
+                    {isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />}
+                    {t.button}
+                  </button>
+                </form>
+
+                {isForgot || isReset ? (
+                  backToLogin
+                ) : (
+                  <p
+                    className={cn(
+                      "text-center text-sm text-slate-500",
+                      isRegister ? "mt-3" : "mt-4",
+                    )}
+                  >
+                    {isRegister ? "Already have an account? " : "New to Taskora? "}
+                    <Link
+                      href={isRegister ? "/login" : "/register"}
+                      className={cn(
+                        "font-semibold hover:underline",
+                        isRegister ? "text-plum" : "text-brand",
+                      )}
+                    >
+                      {isRegister ? "Login" : "Create an account"}
+                    </Link>
+                  </p>
                 )}
-              >
-                {isRegister ? "Login" : "Create an account"}
-              </Link>
-            </p>
+              </>
+            )}
           </div>
         </section>
       </div>
     </main>
+  );
+}
+
+// Result screens (email sent, password updated, bad link).
+function Notice({
+  icon,
+  tone,
+  title,
+  text,
+  children,
+}: {
+  icon: React.ReactNode;
+  tone: string;
+  title: string;
+  text: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="text-center">
+      <span className={cn("mx-auto mt-2 flex h-16 w-16 items-center justify-center rounded-2xl", tone)}>
+        {icon}
+      </span>
+      <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{title}</h2>
+      <p className="mt-2 text-sm text-slate-500">{text}</p>
+      {children}
+    </div>
   );
 }
