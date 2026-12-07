@@ -113,7 +113,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
       {/* Hero banner */}
       <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-brand via-brand to-plum p-6 text-white shadow-xl shadow-brand/25 sm:p-8 md:min-h-[215px]">
         <div aria-hidden className="absolute -right-10 -top-12 h-52 w-52 rounded-full bg-white/10" />
@@ -151,7 +151,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Key numbers */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map(({ label, value, hint, icon: Icon, tint }) => (
           <Card key={label} className="p-5 transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between gap-3">
@@ -184,8 +184,8 @@ export default function DashboardPage() {
         </Card>
       ) : (
         <>
-          <section className="grid gap-6 lg:grid-cols-3">
-            <Card className="p-5">
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <Card className="min-w-0 p-5">
               <h2 className="font-semibold text-slate-900 dark:text-white">Status overview</h2>
               <div className="relative h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -206,7 +206,7 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="p-5">
+            <Card className="min-w-0 p-5">
               <h2 className="font-semibold text-slate-900 dark:text-white">Pending by priority</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -225,7 +225,7 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="p-5">
+            <Card className="min-w-0 p-5">
               <h2 className="font-semibold text-slate-900 dark:text-white">Last 7 days</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -253,9 +253,9 @@ export default function DashboardPage() {
             </Card>
           </section>
 
-          <section className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <div className="flex items-center justify-between px-5 pb-2 pt-5">
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <Card className="min-w-0 overflow-hidden lg:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-2 pt-5 sm:px-5">
                 <h2 className="font-semibold text-slate-900 dark:text-white">Due soon</h2>
                 <Link href="/reminders" className="text-sm font-medium text-brand hover:text-brand-dark">
                   View reminders
@@ -264,7 +264,7 @@ export default function DashboardPage() {
               {upcoming.length === 0 ? (
                 <p className="px-5 pb-6 pt-2 text-sm text-slate-500">Nothing is due in the next 3 days.</p>
               ) : (
-                <div className="divide-y divide-slate-100 pb-2 dark:divide-slate-800">
+                <div className="min-w-0 divide-y divide-slate-100 pb-2 dark:divide-slate-800">
                   {upcoming.map((todo) => (
                     <TodoRow key={todo.id} todo={todo} onToggle={toggle} onEdit={openEdit} />
                   ))}
@@ -272,7 +272,7 @@ export default function DashboardPage() {
               )}
             </Card>
 
-            <Card className="relative overflow-hidden border-0 bg-linear-to-br from-ink to-brand p-6 text-white">
+            <Card className="relative min-w-0 overflow-hidden border-0 bg-linear-to-br from-ink to-brand p-5 text-white sm:p-6">
               <div aria-hidden className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
               <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
                 <Sparkles className="h-5 w-5" />
